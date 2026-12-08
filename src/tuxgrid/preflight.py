@@ -210,7 +210,7 @@ def run_preflight(profile: SteamProfile, *, socket_path: str | None = None,
     bridge_check_path = bridge_path
     if bridge_check_path is None:
         data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-        bridge_check_path = str(Path(data_home) / "sim-launcher" / "bridge")
+        bridge_check_path = str(Path(data_home) / "tuxgrid" / "bridge")
 
     b_ok, b_detail = _check_executable(bridge_check_path)
     if not b_ok:

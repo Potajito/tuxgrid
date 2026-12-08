@@ -45,13 +45,13 @@ jobs:
       - name: Build AppImage
         id: build
         env:
-          SIM_LAUNCHER_BUILD_VERSION: ${{ steps.versioning.outputs.version }}
+          TUXGRID_BUILD_VERSION: ${{ steps.versioning.outputs.version }}
         run: |
           ./tools/build_appimage.sh
-          build_version=$(cat build/appimage/SimLauncher.AppDir/usr/bin/_internal/sim_launcher/_build_version.txt)
+          build_version=$(cat build/appimage/TuxGrid.AppDir/usr/bin/_internal/tuxgrid/_build_version.txt)
           echo "version=$build_version" >> "$GITHUB_OUTPUT"
-          echo "asset=dist/Sim_Launcher-${build_version}-x86_64.AppImage" >> "$GITHUB_OUTPUT"
-          echo "zsync=dist/Sim_Launcher-${build_version}-x86_64.AppImage.zsync" >> "$GITHUB_OUTPUT"
+          echo "asset=dist/TuxGrid-${build_version}-x86_64.AppImage" >> "$GITHUB_OUTPUT"
+          echo "zsync=dist/TuxGrid-${build_version}-x86_64.AppImage.zsync" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test AppImage
         env:
@@ -61,7 +61,7 @@ jobs:
           RELEASE_ZSYNC: ${{ steps.build.outputs.zsync }}
         run: |
           if [ -n "$RELEASE_VERSION" ]; then
-            test "$(cat build/appimage/SimLauncher.AppDir/usr/bin/_internal/sim_launcher/_build_version.txt)" = "$RELEASE_VERSION"
+            test "$(cat build/appimage/TuxGrid.AppDir/usr/bin/_internal/tuxgrid/_build_version.txt)" = "$RELEASE_VERSION"
           fi
           test_home=$(mktemp -d)
           set +e
@@ -74,9 +74,9 @@ jobs:
           ! grep -E 'QML load errors:|Traceback \(most recent call last\)|module ".*" is not installed' smoke.log
           # Update managers must find the release through the shipped files alone.
           rm -rf squashfs-root
-          "$RELEASE_ASSET" --appimage-extract sim-launcher.desktop >/dev/null
+          "$RELEASE_ASSET" --appimage-extract tuxgrid.desktop >/dev/null
           python3 tools/appimage_release.py verify "$RELEASE_ASSET" "$RELEASE_ZSYNC" \
-            squashfs-root/sim-launcher.desktop --version "$BUILD_VERSION"
+            squashfs-root/tuxgrid.desktop --version "$BUILD_VERSION"
 
       - name: Publish release
         if: steps.versioning.outputs.skip != 'true'

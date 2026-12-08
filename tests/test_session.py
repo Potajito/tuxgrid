@@ -6,8 +6,8 @@ import signal
 import subprocess
 import sys
 
-from sim_launcher.profile import Command, Profile, Readiness, Step, Wrapper
-from sim_launcher.session import Session
+from tuxgrid.profile import Command, Profile, Readiness, Step, Wrapper
+from tuxgrid.session import Session
 
 
 def command(code, *args, env=None):
@@ -193,7 +193,7 @@ def test_process_group_cleanup_when_wrapper_exits_early(tmp_path):
 
 
 def test_detect_wineprefix_from_lsu_wrapper(tmp_path):
-    from sim_launcher.session import _detect_wineprefix
+    from tuxgrid.session import _detect_wineprefix
 
     lsu_dir = tmp_path / "linux-simracing-utils"
     bin_dir = lsu_dir / "bin"
@@ -209,7 +209,7 @@ def test_detect_wineprefix_from_lsu_wrapper(tmp_path):
 
 
 def test_stop_wineprefix_cleans_wineserver_and_pidfile(tmp_path):
-    from sim_launcher.session import _stop_wineprefix
+    from tuxgrid.session import _stop_wineprefix
 
     pfx_dir = tmp_path / "pfx"
     bin_dir = tmp_path / "bin"
@@ -247,7 +247,7 @@ echo "$@" >> "{wineserver_log}"
 
 
 def test_find_pids_for_wineprefix_matching(tmp_path):
-    from sim_launcher.session import _find_pids_for_wineprefix
+    from tuxgrid.session import _find_pids_for_wineprefix
 
     pfx_dir = tmp_path / "test_pfx"
     pfx_dir.mkdir()

@@ -1,9 +1,9 @@
 import json
 import pytest
 
-from sim_launcher.profile import Wrapper, Command, Step, Readiness
-from sim_launcher.steam_profile import SteamProfile, SteamProfileStore
-from sim_launcher.profile_repo import SteamProfileRepository, sanitize_filename
+from tuxgrid.profile import Wrapper, Command, Step, Readiness
+from tuxgrid.steam_profile import SteamProfile, SteamProfileStore
+from tuxgrid.profile_repo import SteamProfileRepository, sanitize_filename
 
 
 def test_sanitize_filename():

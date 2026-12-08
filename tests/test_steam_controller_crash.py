@@ -8,10 +8,10 @@ import time
 
 import pytest
 
-from sim_launcher.steam_bridge import launch
-from sim_launcher.steam_broker import SteamBroker
-from sim_launcher.steam_request import SteamRequest
-from sim_launcher.steam_session_lock import SteamSessionLock
+from tuxgrid.steam_bridge import launch
+from tuxgrid.steam_broker import SteamBroker
+from tuxgrid.steam_request import SteamRequest
+from tuxgrid.steam_session_lock import SteamSessionLock
 
 
 def wait_for(path, controller):
@@ -31,8 +31,8 @@ def test_controller_crash_leaves_companion_and_stale_socket_without_consuming_re
     source = Path(__file__).resolve().parents[1] / 'src'
     code = '''import asyncio,os,sys
 from pathlib import Path
-from sim_launcher.profile import Command,Readiness,Step
-from sim_launcher.steam_session import SteamSession
+from tuxgrid.profile import Command,Readiness,Step
+from tuxgrid.steam_session import SteamSession
 root=Path(sys.argv[1]); pidfile=root/'companion.pid'
 child="import os,sys,time; open(sys.argv[1],'w').write(str(os.getpid())); time.sleep(60)"
 step=Step('companion',Command(sys.executable,('-c',child,str(pidfile))),Readiness('path',str(pidfile),4),stop_on_end=True)
@@ -89,12 +89,12 @@ def test_controller_crash_after_ack_does_not_signal_game_or_companion(tmp_path):
     companion_pidfile = tmp_path / 'companion.pid'
     fake_steam = tmp_path / 'fake-steam'
     game = "import os,sys,time; open(sys.argv[1],'w').write(str(os.getpid())); time.sleep(60)"
-    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"]="1"\nos.execv(sys.executable,[sys.executable,"-m","sim_launcher.steam_bridge","--socket",' + repr(str(socket_path)) + ',"--",sys.executable,"-c",' + repr(game) + ',' + repr(str(game_pidfile)) + '])\n')
+    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"]="1"\nos.execv(sys.executable,[sys.executable,"-m","tuxgrid.steam_bridge","--socket",' + repr(str(socket_path)) + ',"--",sys.executable,"-c",' + repr(game) + ',' + repr(str(game_pidfile)) + '])\n')
     fake_steam.chmod(0o700)
     code = '''import asyncio,sys
 from pathlib import Path
-from sim_launcher.profile import Command,Readiness,Step
-from sim_launcher.steam_session import SteamSession
+from tuxgrid.profile import Command,Readiness,Step
+from tuxgrid.steam_session import SteamSession
 root=Path(sys.argv[1]); pidfile=root/'companion.pid'
 child="import os,sys,time; open(sys.argv[1],'w').write(str(os.getpid())); time.sleep(60)"
 step=Step('companion',Command(sys.executable,('-c',child,str(pidfile))),Readiness('path',str(pidfile),4),stop_on_end=True)

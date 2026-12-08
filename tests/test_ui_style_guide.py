@@ -22,16 +22,16 @@ from PySide6.QtCore import QUrl
 from PySide6.QtWidgets import QApplication
 from PySide6.QtQuickControls2 import QQuickStyle
 
-from sim_launcher.profile_repo import SteamProfileRepository
-from sim_launcher.ui import MainWindow
+from tuxgrid.profile_repo import SteamProfileRepository
+from tuxgrid.ui import MainWindow
 
 
 @pytest.fixture(scope="module")
 def qt_app():
     return QApplication.instance() or QApplication([])
 
-QML_DIR = Path(__file__).resolve().parent.parent / "src" / "sim_launcher" / "qml"
-SRC_DIR = Path(__file__).resolve().parent.parent / "src" / "sim_launcher"
+QML_DIR = Path(__file__).resolve().parent.parent / "src" / "tuxgrid" / "qml"
+SRC_DIR = Path(__file__).resolve().parent.parent / "src" / "tuxgrid"
 APPIMAGE_DIR = Path(__file__).resolve().parent.parent / "packaging" / "appimage"
 
 # Comprehensive Unicode regex covering emojis, pictographs, transport, and emoticons
@@ -130,14 +130,14 @@ def test_style_guide_no_unrendered_qmessagebox():
 
 def test_style_guide_official_icon_synchronized():
     """Verify official vector icon is synchronized between QML and packaging."""
-    qml_icon = QML_DIR / "sim-launcher.svg"
-    appimage_icon = APPIMAGE_DIR / "sim-launcher.svg"
+    qml_icon = QML_DIR / "tuxgrid.svg"
+    appimage_icon = APPIMAGE_DIR / "tuxgrid.svg"
 
     assert qml_icon.is_file(), f"Missing {qml_icon}"
     assert appimage_icon.is_file(), f"Missing {appimage_icon}"
 
     assert qml_icon.read_bytes() == appimage_icon.read_bytes(), (
-        "Icons in src/sim_launcher/qml/ and packaging/appimage/ must be byte-for-byte identical"
+        "Icons in src/tuxgrid/qml/ and packaging/appimage/ must be byte-for-byte identical"
     )
 
 

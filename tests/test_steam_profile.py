@@ -5,9 +5,9 @@ import sys
 
 import pytest
 
-from sim_launcher.profile import Command, Profile, ProfileStore, Readiness, Step, Wrapper
-from sim_launcher.steam_profile import SteamProfile, SteamProfileStore
-from sim_launcher.steam_session import SteamSession
+from tuxgrid.profile import Command, Profile, ProfileStore, Readiness, Step, Wrapper
+from tuxgrid.steam_profile import SteamProfile, SteamProfileStore
+from tuxgrid.steam_session import SteamSession
 
 
 def example():
@@ -64,7 +64,7 @@ def test_loaded_profile_drives_session_with_fake_steam(tmp_path, monkeypatch):
     marker = tmp_path / "result"
     fake = tmp_path / "steam"
     code = "import os,pathlib,sys; pathlib.Path(sys.argv[1]).write_text(os.environ['EMPTY'])"
-    fake.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", ' + repr(code) + ', ' + repr(str(marker)) + '])\n')
+    fake.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", ' + repr(code) + ', ' + repr(str(marker)) + '])\n')
     fake.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     store = SteamProfileStore(tmp_path / "profile")
@@ -90,7 +90,7 @@ def test_loaded_profile_auto_cleanup_on_sim_end(tmp_path, monkeypatch):
     marker = tmp_path / "result"
     fake = tmp_path / "steam"
     code = "import os,pathlib,sys; pathlib.Path(sys.argv[1]).write_text(os.environ['EMPTY'])"
-    fake.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", ' + repr(code) + ', ' + repr(str(marker)) + '])\n')
+    fake.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", ' + repr(code) + ', ' + repr(str(marker)) + '])\n')
     fake.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     store = SteamProfileStore(tmp_path / "profile_auto")

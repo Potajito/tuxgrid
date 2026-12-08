@@ -34,7 +34,7 @@ Rectangle {
                     Layout.alignment: Qt.AlignVCenter
 
                     Image {
-                        source: "sim-launcher.svg"
+                        source: "tuxgrid.svg"
                         Layout.preferredWidth: 28
                         Layout.preferredHeight: 28
                         sourceSize.width: 28
@@ -49,7 +49,7 @@ Rectangle {
 
                         Text {
                             id: appTitleText
-                            text: "SIM LAUNCHER"
+                            text: "TUXGRID"
                             color: "#f8fafc"
                             font.bold: true
                             font.pixelSize: 15

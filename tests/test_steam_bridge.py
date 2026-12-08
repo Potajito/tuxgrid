@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from sim_launcher import steam_bridge
+from tuxgrid import steam_bridge
 
 
 class FakeSocket:

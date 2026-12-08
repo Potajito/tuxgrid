@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from sim_launcher.versioning import (
+from tuxgrid.versioning import (
     Version,
     determine_release,
     find_highest_version,
@@ -175,12 +175,12 @@ def test_packaged_build_version_takes_precedence_over_source_default(tmp_path, m
     import runpy
     from pathlib import Path
 
-    monkeypatch.delenv("SIM_LAUNCHER_VERSION", raising=False)
+    monkeypatch.delenv("TUXGRID_VERSION", raising=False)
     init = tmp_path / "__init__.py"
-    init.write_text((Path(__file__).parents[1] / "src/sim_launcher/__init__.py").read_text())
+    init.write_text((Path(__file__).parents[1] / "src/tuxgrid/__init__.py").read_text())
     (tmp_path / "_build_version.txt").write_text("0.6\n")
     assert runpy.run_path(str(init))["__version__"] == "0.6"
-    monkeypatch.setenv("SIM_LAUNCHER_VERSION", "1.2")
+    monkeypatch.setenv("TUXGRID_VERSION", "1.2")
     assert runpy.run_path(str(init))["__version__"] == "1.2"
 
 
@@ -189,11 +189,11 @@ def test_source_checkout_uses_latest_reachable_release_tag(tmp_path, monkeypatch
     import subprocess
     from pathlib import Path
 
-    monkeypatch.delenv("SIM_LAUNCHER_VERSION", raising=False)
-    package = tmp_path / "src" / "sim_launcher"
+    monkeypatch.delenv("TUXGRID_VERSION", raising=False)
+    package = tmp_path / "src" / "tuxgrid"
     package.mkdir(parents=True)
     init = package / "__init__.py"
-    init.write_text((Path(__file__).parents[1] / "src/sim_launcher/__init__.py").read_text())
+    init.write_text((Path(__file__).parents[1] / "src/tuxgrid/__init__.py").read_text())
     (tmp_path / ".git").mkdir()
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 0, "v0.8\n"))
     assert runpy.run_path(str(init))["__version__"] == "0.8"

@@ -5,8 +5,8 @@ import sys
 
 import pytest
 
-from sim_launcher.profile import Command, Readiness, Step
-from sim_launcher.steam_session import SteamSession
+from tuxgrid.profile import Command, Readiness, Step
+from tuxgrid.steam_session import SteamSession
 
 
 CONFIG = {"environment": {}, "wrappers": []}
@@ -21,7 +21,7 @@ def companion(tmp_path):
 
 def fake_steam(tmp_path, monkeypatch):
     path = tmp_path / "steam"
-    path.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "pass"])\n')
+    path.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "pass"])\n')
     path.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     return str(path)
@@ -118,7 +118,7 @@ def test_external_task_cancellation_after_handoff_does_not_cleanup(tmp_path):
             await asyncio.sleep(.05)
             # The cancelled run is gone; end_session() cannot resume cleanup.
             assert session._owned[0][0].returncode is None
-            from sim_launcher.steam_session_lock import SteamSessionBusy, SteamSessionLock
+            from tuxgrid.steam_session_lock import SteamSessionBusy, SteamSessionLock
             lock = SteamSessionLock(tmp_path, "1")
             try:
                 with pytest.raises(SteamSessionBusy):
@@ -147,7 +147,7 @@ def test_after_companion_and_existing_marker_respect_cleanup_policy(tmp_path, mo
     after = Step("after", Command(sys.executable, ("-c", "import pathlib,sys,time; pathlib.Path(sys.argv[1]).touch(); time.sleep(60)", str(after_marker))),
                  Readiness("path", str(after_marker), 2), stop_on_end=True)
     steam = tmp_path / "steam"
-    steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "import time; time.sleep(3)"])\n')
+    steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "import time; time.sleep(3)"])\n')
     steam.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     session = SteamSession("test", "1", CONFIG, tmp_path / "s", before=(skipped,), after=(after,), steam_executable=str(steam), ttl=2)
@@ -169,7 +169,7 @@ def test_after_companion_and_existing_marker_respect_cleanup_policy(tmp_path, mo
 
 def test_after_required_failure_waits_for_confirmation(tmp_path, monkeypatch):
     steam = tmp_path / "steam"
-    steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "import time; time.sleep(3)"])\n')
+    steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "import time; time.sleep(3)"])\n')
     steam.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     after = Step("fail", Command(str(tmp_path / "missing")))

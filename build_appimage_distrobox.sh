@@ -25,7 +25,7 @@ fi
 # The container may not have Git even when the host checkout does. Resolve the
 # same reachable release tag and origin remote on the host, while preserving an
 # explicit override.
-build_version=${SIM_LAUNCHER_BUILD_VERSION:-}
+build_version=${TUXGRID_BUILD_VERSION:-}
 origin_url=''
 if command -v git >/dev/null 2>&1; then
     if [[ -z $build_version ]]; then
@@ -37,12 +37,12 @@ if command -v git >/dev/null 2>&1; then
 fi
 container_env=()
 if [[ -n $build_version ]]; then
-    container_env+=("SIM_LAUNCHER_BUILD_VERSION=$build_version")
+    container_env+=("TUXGRID_BUILD_VERSION=$build_version")
 fi
-if [[ -n ${SIM_LAUNCHER_RELEASE_REPOSITORY:-} ]]; then
-    container_env+=("SIM_LAUNCHER_RELEASE_REPOSITORY=$SIM_LAUNCHER_RELEASE_REPOSITORY")
+if [[ -n ${TUXGRID_RELEASE_REPOSITORY:-} ]]; then
+    container_env+=("TUXGRID_RELEASE_REPOSITORY=$TUXGRID_RELEASE_REPOSITORY")
 elif [[ -n $origin_url ]]; then
-    container_env+=("SIM_LAUNCHER_ORIGIN_URL=$origin_url")
+    container_env+=("TUXGRID_ORIGIN_URL=$origin_url")
 fi
 
 if command -v distrobox >/dev/null 2>&1; then

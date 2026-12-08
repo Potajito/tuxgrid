@@ -7,7 +7,7 @@ import urllib.request
 import pytest
 
 from appimage_fixture import make_appimage
-from sim_launcher import appimage_manager as manager
+from tuxgrid import appimage_manager as manager
 
 def github_release(*, name="irFFB-0.2-x86_64.AppImage", asset_id=22, tag="v0.2", digest=None):
     asset = {
@@ -216,7 +216,8 @@ def test_suggested_name_drops_version_architecture_and_download_copy_suffix():
         "SimHub (1).AppImage": "SimHub",
         "SimHub-2.0.11-linux-x86_64.AppImage": "SimHub",
         "TradeSim-1.2.3-beta-linux.AppImage": "TradeSim",
-        "Sim_Launcher-0.7-x86_64.AppImage": "Sim_Launcher",
+        "TuxGrid-0.9-x86_64.AppImage": "TuxGrid",
+        "Race_Tools-0.7-x86_64.AppImage": "Race_Tools",
         "JoyToKey.AppImage": "JoyToKey",
         "CrewChiefV4.AppImage": "CrewChiefV4",
         "x86_64.AppImage": "AppImage",

@@ -1,4 +1,4 @@
-"""Update metadata and release files for the Sim Launcher AppImage.
+"""Update metadata and release files for the TuxGrid Sim Launcher AppImage.
 
 Gear Lever, AppImageUpdate and compatible update managers read a
 ``gh-releases-zsync`` string from the AppImage's ``.upd_info`` section, select
@@ -21,7 +21,7 @@ from .versioning import Version
 
 TRANSPORT = "gh-releases-zsync"
 RELEASE_CHANNEL = "latest"
-APPIMAGE_GLOB = "Sim_Launcher-*-x86_64.AppImage"
+APPIMAGE_GLOB = "TuxGrid-*-x86_64.AppImage"
 ZSYNC_GLOB = f"{APPIMAGE_GLOB}.zsync"
 
 _REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")

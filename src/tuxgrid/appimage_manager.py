@@ -27,10 +27,10 @@ from typing import Any, Callable
 
 
 GITHUB_API = "https://api.github.com"
-USER_AGENT = "sim-launcher-linux"
+USER_AGENT = "tuxgrid"
 REQUEST_TIMEOUT = 20
 MAX_API_BYTES = 8 * 1024 * 1024
-_MARKER_SUFFIX = ".sim-launcher.json"
+_MARKER_SUFFIX = ".tuxgrid.json"
 _ALLOWED_ASSET_HOSTS = {
     "github.com",
     "objects.githubusercontent.com",
@@ -114,7 +114,7 @@ def _default_managed_dir() -> Path:
         base = Path(data_home)
     else:
         base = Path.home() / ".local" / "share"
-    return base / "sim-launcher" / "companions"
+    return base / "tuxgrid" / "companions"
 
 
 def _ssl_context() -> ssl.SSLContext:
@@ -376,7 +376,7 @@ def _fsync_dir(path: Path) -> None:
 
 
 def _copy_to_temp(source: Path, target_dir: Path, *, mode: int | None = None) -> Path:
-    fd, temp_name = tempfile.mkstemp(prefix=".sim-launcher-appimage-", suffix=".tmp", dir=target_dir)
+    fd, temp_name = tempfile.mkstemp(prefix=".tuxgrid-appimage-", suffix=".tmp", dir=target_dir)
     temp = Path(temp_name)
     try:
         with source.open("rb") as src, os.fdopen(fd, "wb") as dst:
@@ -420,7 +420,7 @@ def install_managed_appimage(
         os.link(temp, target)
         _atomic_json(marker, {
             "schema_version": 1,
-            "managed_by": "sim-launcher",
+            "managed_by": "tuxgrid",
             "filename": target.name,
             "github": None,
             "installed_asset_id": None,
@@ -470,7 +470,7 @@ def _read_marker(path: Path) -> dict[str, Any] | None:
     if (
         not isinstance(data, dict)
         or data.get("schema_version") != 1
-        or data.get("managed_by") != "sim-launcher"
+        or data.get("managed_by") != "tuxgrid"
         or data.get("filename") != path.name
     ):
         raise AppImageError("managed AppImage metadata is invalid")

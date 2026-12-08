@@ -40,9 +40,9 @@ Item {
 
                     Text {
                         text: "Steam requires configuring Launch Options once per game. The bridge acts as a safe wrapper:\n" +
-                              "• When launched from Sim Launcher: It atomically consumes the profile's wrappers and environment.\n" +
+                              "• When launched from TuxGrid Sim Launcher: It atomically consumes the profile's wrappers and environment.\n" +
                               "• When launched directly from Steam: A uniquely matching saved profile starts its companion chain.\n" +
-                              "• Sim Launcher never silently alters or overwrites your Steam configuration."
+                              "• TuxGrid Sim Launcher never silently alters or overwrites your Steam configuration."
                         color: "#cbd5e1"
                         font.pixelSize: 14
                         wrapMode: Text.WordWrap
@@ -207,7 +207,7 @@ Item {
                               "1. Open Steam and right-click the game (e.g. iRacing) in your Library.\n" +
                               "2. Click Properties, then navigate to General.\n" +
                               "3. Paste the line above into the 'Launch Options' field.\n" +
-                              "4. Launch either from Sim Launcher or directly from Steam!"
+                              "4. Launch either from TuxGrid Sim Launcher or directly from Steam!"
                         color: "#94a3b8"
                         font.pixelSize: 14
                         lineHeight: 1.4

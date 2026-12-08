@@ -5,9 +5,9 @@ import pytest
 
 from PySide6.QtWidgets import QApplication
 
-from sim_launcher.profile import Command, Readiness, Step
-from sim_launcher.steam_profile import SteamProfile
-from sim_launcher.session_runner import SessionRunner
+from tuxgrid.profile import Command, Readiness, Step
+from tuxgrid.steam_profile import SteamProfile
+from tuxgrid.session_runner import SessionRunner
 
 
 @pytest.fixture(scope="module")

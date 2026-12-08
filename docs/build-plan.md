@@ -42,7 +42,7 @@ The headless direct-command core and automated tests are implemented; see [core 
 
 ## Milestone 3 — desktop UI and first profile
 
-**Status:** Completed. A QtQuick desktop interface provides profile list management, an interactive 5-step Configuration Wizard (with full Steam game discovery across Proton and native titles, unified companion apps, wrapper ordering explanations, and popular environment variables), companion and wrapper controls, system preflight verification, guided Steam setup, and non-blocking session execution; see [desktop UI](desktop-ui.md). Multiple profiles are supported under `$XDG_CONFIG_HOME/sim-launcher/profiles/` alongside the legacy single profile. An asynchronous background runner streams launch progress and diagnostics without blocking the Qt event loop, with explicit handling for cancellation and uncertain game states.
+**Status:** Completed. A QtQuick desktop interface provides profile list management, an interactive 5-step Configuration Wizard (with full Steam game discovery across Proton and native titles, unified companion apps, wrapper ordering explanations, and popular environment variables), companion and wrapper controls, system preflight verification, guided Steam setup, and non-blocking session execution; see [desktop UI](desktop-ui.md). Multiple profiles are supported under `$XDG_CONFIG_HOME/tuxgrid/profiles/` alongside the legacy single profile. An asynchronous background runner streams launch progress and diagnostics without blocking the Qt event loop, with explicit handling for cancellation and uncertain game states.
 
 **Work**
 

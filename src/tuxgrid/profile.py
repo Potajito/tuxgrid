@@ -183,7 +183,7 @@ def default_profile_path() -> Path:
     base = os.environ.get("XDG_CONFIG_HOME")
     if not base or not os.path.isabs(base):
         base = str(Path.home() / ".config")
-    return Path(base) / "sim-launcher" / "profile.json"
+    return Path(base) / "tuxgrid" / "profile.json"
 
 
 def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:

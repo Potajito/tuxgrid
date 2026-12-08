@@ -11,12 +11,12 @@ import sys
 import pytest
 
 from appimage_fixture import make_appimage
-from sim_launcher import appimage_manager as manager
-from sim_launcher import appimage_release as release
+from tuxgrid import appimage_manager as manager
+from tuxgrid import appimage_release as release
 
-REPOSITORY = "Potajito/sim-launcher-linux"
-ORIGIN = "https://github.com/Potajito/sim-launcher-linux.git"
-INFORMATION = "gh-releases-zsync|Potajito|sim-launcher-linux|latest|Sim_Launcher-*-x86_64.AppImage.zsync"
+REPOSITORY = "Potajito/tuxgrid"
+ORIGIN = "https://github.com/Potajito/tuxgrid.git"
+INFORMATION = "gh-releases-zsync|Potajito|tuxgrid|latest|TuxGrid-*-x86_64.AppImage.zsync"
 CLI = Path(__file__).resolve().parents[1] / "tools" / "appimage_release.py"
 
 
@@ -33,7 +33,7 @@ def zsync_file(path: Path, appimage: Path, sha1: str | None = None) -> Path:
 
 def desktop_entry(path: Path, lines: list[str]) -> Path:
     path.write_text(
-        "[Desktop Entry]\nType=Application\nName=Sim Launcher\nExec=sim-launcher\n"
+        "[Desktop Entry]\nType=Application\nName=TuxGrid Sim Launcher\nExec=tuxgrid\n"
         + "".join(f"{line}\n" for line in lines)
     )
     return path
@@ -44,7 +44,7 @@ def release_files(tmp_path):
     """An AppImage, its control file and its desktop entry that agree with each other."""
     appimage = make_appimage(tmp_path / release.appimage_name("0.7"), INFORMATION)
     zsync = zsync_file(tmp_path / f"{appimage.name}.zsync", appimage)
-    desktop = desktop_entry(tmp_path / "sim-launcher.desktop", [
+    desktop = desktop_entry(tmp_path / "tuxgrid.desktop", [
         "X-AppImage-Version=0.7", f"X-AppUpdate-Info={INFORMATION}",
     ])
     return appimage, zsync, desktop
@@ -58,12 +58,12 @@ def problems(files, **changes):
 
 def test_update_information_names_the_control_file_by_glob():
     assert release.update_information(REPOSITORY, "0.7") == INFORMATION
-    assert release.ZSYNC_GLOB == "Sim_Launcher-*-x86_64.AppImage.zsync"
+    assert release.ZSYNC_GLOB == "TuxGrid-*-x86_64.AppImage.zsync"
 
 
 @pytest.mark.parametrize("version", ["0.7", "v0.7", "0.7.1"])
 def test_appimage_name_is_the_glob_with_the_version(version):
-    assert release.appimage_name(version) == f"Sim_Launcher-{version.lstrip('v')}-x86_64.AppImage"
+    assert release.appimage_name(version) == f"TuxGrid-{version.lstrip('v')}-x86_64.AppImage"
 
 
 @pytest.mark.parametrize("version", ["latest", "", "0.7-beta"])
@@ -77,23 +77,23 @@ def test_embedded_information_parses_as_the_companion_updater_reads_it(tmp_path)
 
     assert manager.embedded_update_information(image) == INFORMATION
     assert manager.inspect_appimage(image).embedded_github == manager.GithubUpdateConfig(
-        REPOSITORY, "Sim_Launcher-*-x86_64.AppImage", False, "latest"
+        REPOSITORY, "TuxGrid-*-x86_64.AppImage", False, "latest"
     )
 
 
 def test_embedded_information_is_none_without_the_section(tmp_path):
-    image = make_appimage(tmp_path / "Sim_Launcher-0.7-x86_64.AppImage")
+    image = make_appimage(tmp_path / "TuxGrid-0.7-x86_64.AppImage")
 
     assert manager.embedded_update_information(image) is None
 
 
 @pytest.mark.parametrize("url,expected", [
-    ("https://github.com/Potajito/sim-launcher-linux.git", REPOSITORY),
-    ("https://github.com/Potajito/sim-launcher-linux", REPOSITORY),
-    ("git@github.com:Potajito/sim-launcher-linux.git", REPOSITORY),
-    ("ssh://git@github.com/Potajito/sim-launcher-linux.git", REPOSITORY),
-    ("https://user:token@github.com/Potajito/sim-launcher-linux.git", REPOSITORY),
-    ("https://gitlab.com/Potajito/sim-launcher-linux.git", None),
+    ("https://github.com/Potajito/tuxgrid.git", REPOSITORY),
+    ("https://github.com/Potajito/tuxgrid", REPOSITORY),
+    ("git@github.com:Potajito/tuxgrid.git", REPOSITORY),
+    ("ssh://git@github.com/Potajito/tuxgrid.git", REPOSITORY),
+    ("https://user:token@github.com/Potajito/tuxgrid.git", REPOSITORY),
+    ("https://gitlab.com/Potajito/tuxgrid.git", None),
     ("https://github.com/Potajito", None),
     ("", None),
 ])
@@ -104,9 +104,9 @@ def test_github_repository_from_remote(url, expected):
 @pytest.mark.parametrize("override,github_repository,origin_url,expected", [
     ("fork/launcher", "actions/repo", ORIGIN, "fork/launcher"),
     ("", "actions/repo", ORIGIN, "actions/repo"),
-    (None, "actions/repo", "https://gitlab.com/Potajito/sim-launcher-linux.git", "actions/repo"),
+    (None, "actions/repo", "https://gitlab.com/Potajito/tuxgrid.git", "actions/repo"),
     (None, None, ORIGIN, REPOSITORY),
-    (None, None, "https://gitlab.com/Potajito/sim-launcher-linux.git", None),
+    (None, None, "https://gitlab.com/Potajito/tuxgrid.git", None),
     (None, None, None, None),
 ])
 def test_release_repository_prefers_override_then_actions_then_origin(
@@ -120,7 +120,7 @@ def test_release_repository_prefers_override_then_actions_then_origin(
 
 
 @pytest.mark.parametrize("repository", [
-    "https://github.com/Potajito/sim-launcher-linux", "Potajito", "two words/repo", "owner/repo/extra",
+    "https://github.com/Potajito/tuxgrid", "Potajito", "two words/repo", "owner/repo/extra",
 ])
 def test_release_repository_rejects_anything_but_owner_and_name(repository):
     with pytest.raises(release.ReleaseMetadataError):
@@ -241,7 +241,7 @@ def fake_git(tmp_path: Path, answer: str = "", status: int = 0) -> Path:
 
 def run_cli(*arguments, env=None, path: Path | None = None):
     environment = {key: value for key, value in os.environ.items()
-                   if key not in {"SIM_LAUNCHER_RELEASE_REPOSITORY", "SIM_LAUNCHER_ORIGIN_URL",
+                   if key not in {"TUXGRID_RELEASE_REPOSITORY", "TUXGRID_ORIGIN_URL",
                                   "GITHUB_REPOSITORY"}}
     if path is not None:
         environment["PATH"] = f"{path}{os.pathsep}{environment.get('PATH', '')}"
@@ -253,7 +253,7 @@ def run_cli(*arguments, env=None, path: Path | None = None):
 
 
 def test_cli_update_info_comes_from_the_origin_remote(tmp_path):
-    bin_dir = fake_git(tmp_path, "https://github.com/Potajito/sim-launcher-linux.git\n")
+    bin_dir = fake_git(tmp_path, "https://github.com/Potajito/tuxgrid.git\n")
 
     result = run_cli("update-info", "0.7", path=bin_dir)
 
@@ -262,18 +262,18 @@ def test_cli_update_info_comes_from_the_origin_remote(tmp_path):
 
 
 def test_cli_update_info_prefers_actions_and_explicit_settings(tmp_path):
-    bin_dir = fake_git(tmp_path, "https://gitlab.com/Potajito/sim-launcher-linux.git\n")
+    bin_dir = fake_git(tmp_path, "https://gitlab.com/Potajito/tuxgrid.git\n")
     actions = {"GITHUB_REPOSITORY": "actions/repo"}
-    explicit = {**actions, "SIM_LAUNCHER_RELEASE_REPOSITORY": "fork/launcher"}
+    explicit = {**actions, "TUXGRID_RELEASE_REPOSITORY": "fork/launcher"}
 
     assert run_cli("update-info", "0.7", env=actions, path=bin_dir).stdout.strip() == (
-        "gh-releases-zsync|actions|repo|latest|Sim_Launcher-*-x86_64.AppImage.zsync"
+        "gh-releases-zsync|actions|repo|latest|TuxGrid-*-x86_64.AppImage.zsync"
     )
     assert run_cli("repository", env=explicit, path=bin_dir).stdout.strip() == "fork/launcher"
 
 
 def test_cli_update_info_is_empty_without_a_github_repository(tmp_path):
-    bin_dir = fake_git(tmp_path, "https://gitlab.com/Potajito/sim-launcher-linux.git\n")
+    bin_dir = fake_git(tmp_path, "https://gitlab.com/Potajito/tuxgrid.git\n")
 
     assert run_cli("update-info", "0.7", path=bin_dir).stdout == ""
     assert run_cli("repository", path=bin_dir).stdout == ""
@@ -281,7 +281,7 @@ def test_cli_update_info_is_empty_without_a_github_repository(tmp_path):
 
 def test_cli_uses_the_remote_handed_over_by_a_build_container(tmp_path):
     bin_dir = fake_git(tmp_path, "fatal: not a git repository", status=128)
-    handed_over = {"SIM_LAUNCHER_ORIGIN_URL": "git@github.com:Potajito/sim-launcher-linux.git"}
+    handed_over = {"TUXGRID_ORIGIN_URL": "git@github.com:Potajito/tuxgrid.git"}
 
     result = run_cli("update-info", "0.7", env=handed_over, path=bin_dir)
 
@@ -291,7 +291,7 @@ def test_cli_uses_the_remote_handed_over_by_a_build_container(tmp_path):
 def test_cli_reports_settings_that_cannot_name_a_release(tmp_path):
     bin_dir = fake_git(tmp_path)
 
-    invalid_repository = run_cli("update-info", "0.7", env={"SIM_LAUNCHER_RELEASE_REPOSITORY": "Potajito"}, path=bin_dir)
+    invalid_repository = run_cli("update-info", "0.7", env={"TUXGRID_RELEASE_REPOSITORY": "Potajito"}, path=bin_dir)
     invalid_version = run_cli("update-info", "latest", path=bin_dir)
 
     assert (invalid_repository.returncode, invalid_repository.stdout) == (2, "")
@@ -304,7 +304,7 @@ def test_cli_verify_accepts_a_consistent_release(release_files):
     result = run_cli("verify", *release_files, "--repository", REPOSITORY, "--version", "0.7")
 
     assert result.returncode == 0, result.stderr
-    assert "Verified Sim_Launcher-0.7-x86_64.AppImage" in result.stdout
+    assert "Verified TuxGrid-0.7-x86_64.AppImage" in result.stdout
 
 
 def test_cli_verify_takes_the_repository_from_actions(release_files):

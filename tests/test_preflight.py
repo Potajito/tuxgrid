@@ -2,9 +2,9 @@ import os
 from pathlib import Path
 import pytest
 
-from sim_launcher.profile import Command, Readiness, Step, Wrapper
-from sim_launcher.steam_profile import SteamProfile
-from sim_launcher.preflight import run_preflight, PreflightReport
+from tuxgrid.profile import Command, Readiness, Step, Wrapper
+from tuxgrid.steam_profile import SteamProfile
+from tuxgrid.preflight import run_preflight, PreflightReport
 
 
 def test_preflight_valid_profile_passes(tmp_path):

@@ -1,6 +1,6 @@
 """Steam launch bridge for a configured, one-shot local request broker.
 
-Run as ``python -m sim_launcher.steam_bridge --socket PATH [--fallback PATH]
+Run as ``python -m tuxgrid.steam_bridge --socket PATH [--fallback PATH]
 -- COMMAND [ARG ...]``. A fallback is a trusted JSON object containing exactly
 ``environment`` and ``wrappers`` fields.
 """
@@ -100,7 +100,7 @@ def _read_configuration_file(path: str) -> dict[str, Any] | None:
         with open(path, "rb") as stream:
             raw = stream.read(MESSAGE_LIMIT + 1)
     except FileNotFoundError:
-        print(f"sim-launcher-bridge: note: fallback configuration not found ({path}); continuing", file=sys.stderr)
+        print(f"tuxgrid-bridge: note: fallback configuration not found ({path}); continuing", file=sys.stderr)
         return None
     except OSError as error:
         raise ValueError("could not read fallback configuration") from error
@@ -222,10 +222,10 @@ def main(argv: list[str] | None = None) -> int:
         if isinstance(result, int):
             return result if result >= 0 else 128 - result
     except BridgeError as error:
-        print(f"sim-launcher-bridge: {error}", file=sys.stderr)
+        print(f"tuxgrid-bridge: {error}", file=sys.stderr)
         return 1
     except (OSError, ValueError, RuntimeError) as error:
-        print(f"sim-launcher-bridge: {error}", file=sys.stderr)
+        print(f"tuxgrid-bridge: {error}", file=sys.stderr)
         return 1
     return 0
 

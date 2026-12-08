@@ -8,7 +8,7 @@ Run the automated checks in the development container:
 distrobox enter lapr-debian13 -- python3 -m pytest -q
 ```
 
-The `sim_launcher.profile` module exposes `Profile`, `Command`, `Wrapper`, `Step`, `Readiness`, and `ProfileStore`. `ProfileStore()` uses `$XDG_CONFIG_HOME/sim-launcher/profile.json`, or `~/.config/sim-launcher/profile.json` when XDG_CONFIG_HOME is unset or relative; a path can be supplied explicitly. Version 1 stores a single profile. Writes use a private temporary file and atomic replacement; invalid files, unknown fields and unsupported versions are refused and left intact. Concurrent writers are not coordinated. Validation checks structure, not whether programs, directories, or devices exist.
+The `tuxgrid.profile` module exposes `Profile`, `Command`, `Wrapper`, `Step`, `Readiness`, and `ProfileStore`. `ProfileStore()` uses `$XDG_CONFIG_HOME/tuxgrid/profile.json`, or `~/.config/tuxgrid/profile.json` when XDG_CONFIG_HOME is unset or relative; a path can be supplied explicitly. Version 1 stores a single profile. Writes use a private temporary file and atomic replacement; invalid files, unknown fields and unsupported versions are refused and left intact. Concurrent writers are not coordinated. Validation checks structure, not whether programs, directories, or devices exist.
 
 Commands are an executable and argument array, with optional working directory and environment overrides. A null environment value removes a variable; an empty string sets it empty. There is no implicit shell expansion. Wrappers are ordered outermost first and receive the next command as arguments. An explicit shell executable and its arguments can be used when the author deliberately wants shell behavior.
 

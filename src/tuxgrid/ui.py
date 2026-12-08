@@ -1,4 +1,4 @@
-"""Desktop UI for Sim Launcher using PySide6 and QtQuick.
+"""Desktop UI for TuxGrid Sim Launcher using PySide6 and QtQuick.
 
 Provides a rich, motorsport-inspired QtQuick interface for profile management,
 companion apps, simulator wrappers, system preflight checks, guided Steam setup,
@@ -359,10 +359,10 @@ class MainWindow(QMainWindow):
         for editor in self.editors.values():
             editor.textChanged.connect(self._mark_dirty)
 
-        self.setWindowTitle("Sim Launcher")
-        icon_path = Path(__file__).parent / "qml" / "sim-launcher.svg"
+        self.setWindowTitle("TuxGrid Sim Launcher")
+        icon_path = Path(__file__).parent / "qml" / "tuxgrid.svg"
         if not icon_path.exists():
-            icon_path = Path(__file__).parent.parent.parent / "packaging" / "appimage" / "sim-launcher.svg"
+            icon_path = Path(__file__).parent.parent.parent / "packaging" / "appimage" / "tuxgrid.svg"
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
         QQuickStyle.setStyle("Basic")
@@ -390,12 +390,12 @@ class MainWindow(QMainWindow):
     def _find_default_bridge(self) -> str:
         data_home = os.environ.get("XDG_DATA_HOME")
         base = Path(data_home) if data_home and os.path.isabs(data_home) else Path.home() / ".local/share"
-        candidate = base / "sim-launcher" / "bridge"
+        candidate = base / "tuxgrid" / "bridge"
         return str(candidate)
 
     def _find_bundled_bridge(self) -> Path | None:
         if getattr(sys, "frozen", False):
-            candidate = Path(sys.executable).absolute().parent / "sim-launcher-bridge"
+            candidate = Path(sys.executable).absolute().parent / "tuxgrid-bridge"
             if candidate.is_file() and os.access(candidate, os.X_OK):
                 return candidate
         return None
@@ -1848,6 +1848,9 @@ def main():
     os.environ.setdefault("QT_USE_PORTAL", "1")
     QQuickStyle.setStyle("Basic")
     app = QApplication.instance() or QApplication(sys.argv)
+    app.setApplicationName("tuxgrid")
+    app.setApplicationDisplayName("TuxGrid Sim Launcher")
+    app.setDesktopFileName("tuxgrid")
     window = MainWindow()
     window.show()
     return app.exec()

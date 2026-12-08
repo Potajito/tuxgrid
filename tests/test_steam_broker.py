@@ -3,8 +3,8 @@ import threading
 
 import pytest
 
-from sim_launcher.steam_broker import SteamBroker, encode_message, read_message
-from sim_launcher.steam_request import SteamRequest
+from tuxgrid.steam_broker import SteamBroker, encode_message, read_message
+from tuxgrid.steam_request import SteamRequest
 
 
 def connect(path):

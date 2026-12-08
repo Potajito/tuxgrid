@@ -76,7 +76,7 @@ class DirectSteamSession(Session):
                             break
                         await task
                     except StepFailure as error:
-                        print(f"sim-launcher-bridge: companion startup failed: {error}", file=sys.stderr)
+                        print(f"tuxgrid-bridge: companion startup failed: {error}", file=sys.stderr)
                         break
                     finally:
                         if not task.done():
@@ -88,7 +88,7 @@ class DirectSteamSession(Session):
                     game_wait.cancel()
                 await asyncio.gather(game_wait, return_exceptions=True)
         except (StepFailure, OSError, ValueError) as error:
-            print(f"sim-launcher-bridge: session failed: {error}", file=sys.stderr)
+            print(f"tuxgrid-bridge: session failed: {error}", file=sys.stderr)
             return 1
         finally:
             # Game process exit is only a candidate lifetime signal, as in the UI.

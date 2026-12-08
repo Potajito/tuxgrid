@@ -3,9 +3,9 @@ import shlex
 
 import pytest
 
-from sim_launcher.profile import Wrapper
-from sim_launcher.steam_profile import SteamProfile
-from sim_launcher.steam_setup import preview_steam_setup
+from tuxgrid.profile import Wrapper
+from tuxgrid.steam_profile import SteamProfile
+from tuxgrid.steam_setup import preview_steam_setup
 
 
 def test_preview_preserves_baseline_and_quotes_host_paths():
@@ -23,7 +23,7 @@ def test_preview_rejects_unsafe_paths(path):
 
 
 def test_prepare_review_bundle_preserves_exact_original_and_never_overwrites(tmp_path):
-    from sim_launcher.steam_setup import prepare_steam_setup
+    from tuxgrid.steam_setup import prepare_steam_setup
     profile = SteamProfile("race", "1", {"EMPTY": ""}, (Wrapper("outer", ("a b",)),))
     directory = tmp_path / "bundle"
     original = b'ENV="" original wrapper %command%\r\n'
@@ -40,7 +40,7 @@ def test_prepare_review_bundle_preserves_exact_original_and_never_overwrites(tmp
 
 
 def test_setup_bundle_refuses_existing_symlink_and_insecure_parent(tmp_path):
-    from sim_launcher.steam_setup import prepare_steam_setup
+    from tuxgrid.steam_setup import prepare_steam_setup
     profile = SteamProfile("race", "1")
     target = tmp_path / "existing"
     target.symlink_to(tmp_path / "other")
@@ -52,7 +52,7 @@ def test_setup_bundle_refuses_existing_symlink_and_insecure_parent(tmp_path):
 
 
 def test_setup_partial_write_does_not_mark_ready(tmp_path, monkeypatch):
-    import sim_launcher.steam_setup as setup
+    import tuxgrid.steam_setup as setup
     real_open = setup.os.open
     def failing(path, *args, **kwargs):
         if str(path).endswith("fallback.json"):
@@ -71,7 +71,7 @@ def test_setup_cli_creates_reviewable_bundle(tmp_path):
     from pathlib import Path
     import subprocess
     import sys
-    from sim_launcher.steam_profile import SteamProfileStore
+    from tuxgrid.steam_profile import SteamProfileStore
 
     profile = tmp_path / "profile.json"
     SteamProfileStore(profile).save(SteamProfile("race", "1", {"LD_PRELOAD": ""}))
@@ -80,7 +80,7 @@ def test_setup_cli_creates_reviewable_bundle(tmp_path):
     output = tmp_path / "bundle"
     env = os.environ.copy()
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
-    result = subprocess.run([sys.executable, "-m", "sim_launcher.steam_setup", "--profile", str(profile),
+    result = subprocess.run([sys.executable, "-m", "tuxgrid.steam_setup", "--profile", str(profile),
                              "--bridge", "/path with space/bridge", "--socket", "/run/user/1000/s",
                              "--directory", str(output), "--original-options-file", str(original)],
                             env=env, text=True, capture_output=True, check=True)

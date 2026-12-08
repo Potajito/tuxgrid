@@ -9,10 +9,10 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 import pytest
 
-from sim_launcher.profile import Command, Readiness, Step, Wrapper
-from sim_launcher.profile_repo import SteamProfileRepository
-from sim_launcher.steam_profile import SteamProfile, SteamProfileStore
-from sim_launcher.ui import MainWindow
+from tuxgrid.profile import Command, Readiness, Step, Wrapper
+from tuxgrid.profile_repo import SteamProfileRepository
+from tuxgrid.steam_profile import SteamProfile, SteamProfileStore
+from tuxgrid.ui import MainWindow
 
 
 @pytest.fixture(scope="module")
@@ -455,7 +455,7 @@ Icon=crewchief
 
 
 def test_ui_qt_to_kdialog_filter():
-    from sim_launcher.ui import _qt_to_kdialog_filter
+    from tuxgrid.ui import _qt_to_kdialog_filter
     q_filter = "Desktop Applications (*.desktop);;All Files (*)"
     res = _qt_to_kdialog_filter(q_filter)
     assert "*.desktop | Desktop Applications" in res
@@ -463,7 +463,7 @@ def test_ui_qt_to_kdialog_filter():
 
 
 def test_ui_confirm_discard_dialog_dark_styling(qt_app):
-    from sim_launcher.ui import ConfirmDiscardDialog
+    from tuxgrid.ui import ConfirmDiscardDialog
     dlg = ConfirmDiscardDialog(None, "Test Profile")
     assert dlg.windowTitle() == "Unsaved Changes"
     assert "background-color: #141722" in dlg.styleSheet()
@@ -517,7 +517,7 @@ def test_ui_known_apps_dialog_and_companion_integration(tmp_path, qt_app):
     assert not window.widget.errors()
 
     # Test CompanionDialog openForAddWithApp
-    comp_comp = QQmlComponent(engine, QUrl(str(Path(__file__).resolve().parent.parent / "src" / "sim_launcher" / "qml" / "CompanionDialog.qml")))
+    comp_comp = QQmlComponent(engine, QUrl(str(Path(__file__).resolve().parent.parent / "src" / "tuxgrid" / "qml" / "CompanionDialog.qml")))
     comp_dlg = comp_comp.create()
     assert comp_dlg is not None
 
@@ -535,7 +535,7 @@ def test_ui_known_apps_dialog_and_companion_integration(tmp_path, qt_app):
     assert comp_dlg.property("selectedStage") == "before"
 
     # Test KnownAppsDialog component, filtering, and selection
-    known_comp = QQmlComponent(engine, QUrl(str(Path(__file__).resolve().parent.parent / "src" / "sim_launcher" / "qml" / "KnownAppsDialog.qml")))
+    known_comp = QQmlComponent(engine, QUrl(str(Path(__file__).resolve().parent.parent / "src" / "tuxgrid" / "qml" / "KnownAppsDialog.qml")))
     known_dlg = known_comp.create()
     assert known_dlg is not None
 
@@ -620,7 +620,7 @@ def test_ui_clean_up_on_exit_property_and_save(tmp_path, qt_app):
 
 
 def test_ui_header_version_display(tmp_path, qt_app):
-    from sim_launcher import __version__
+    from tuxgrid import __version__
     repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
     window = MainWindow(store=repo.legacy_store, repo=repo)
 
@@ -643,15 +643,15 @@ def test_ui_header_version_display(tmp_path, qt_app):
 
 
 def test_ui_header_version_environment_override(monkeypatch, tmp_path, qt_app):
-    monkeypatch.setenv("SIM_LAUNCHER_VERSION", "0.9")
+    monkeypatch.setenv("TUXGRID_VERSION", "0.9")
     import importlib
-    import sim_launcher
-    import sim_launcher.ui
-    importlib.reload(sim_launcher)
-    importlib.reload(sim_launcher.ui)
+    import tuxgrid
+    import tuxgrid.ui
+    importlib.reload(tuxgrid)
+    importlib.reload(tuxgrid.ui)
 
-    repo = sim_launcher.profile_repo.SteamProfileRepository(profiles_dir=tmp_path / "profiles")
-    window = sim_launcher.ui.MainWindow(store=repo.legacy_store, repo=repo)
+    repo = tuxgrid.profile_repo.SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = tuxgrid.ui.MainWindow(store=repo.legacy_store, repo=repo)
 
     try:
         assert window.appVersion == "0.9"
@@ -663,9 +663,9 @@ def test_ui_header_version_environment_override(monkeypatch, tmp_path, qt_app):
         assert version_item.property("versionNumber") == "0.9"
     finally:
         window.close()
-        monkeypatch.delenv("SIM_LAUNCHER_VERSION", raising=False)
-        importlib.reload(sim_launcher)
-        importlib.reload(sim_launcher.ui)
+        monkeypatch.delenv("TUXGRID_VERSION", raising=False)
+        importlib.reload(tuxgrid)
+        importlib.reload(tuxgrid.ui)
 
 
 
@@ -673,7 +673,7 @@ def test_ui_header_version_environment_override(monkeypatch, tmp_path, qt_app):
 
 def test_managed_appimage_import_and_update_work_off_ui_thread(tmp_path, qt_app, monkeypatch):
     import time
-    from sim_launcher import appimage_manager as manager
+    from tuxgrid import appimage_manager as manager
 
     store = SteamProfileStore(tmp_path / "steam-profile.json")
     window = MainWindow(store=store)
@@ -725,7 +725,7 @@ def test_managed_appimage_import_and_update_work_off_ui_thread(tmp_path, qt_app,
 def test_adopt_appimage_manages_selected_file_and_enables_embedded_updates(tmp_path, qt_app, monkeypatch):
     import time
     from appimage_fixture import make_appimage
-    from sim_launcher import appimage_manager as manager
+    from tuxgrid import appimage_manager as manager
 
     store = SteamProfileStore(tmp_path / "steam-profile.json")
     window = MainWindow(store=store)
@@ -818,7 +818,7 @@ def _qml_object_with_property(root, name):
 def test_companion_dialog_and_wizard_adopt_selected_appimages(tmp_path, qt_app, monkeypatch):
     import time
     from appimage_fixture import make_appimage
-    from sim_launcher import appimage_manager as manager
+    from tuxgrid import appimage_manager as manager
 
     repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
     window = MainWindow(store=repo.legacy_store, repo=repo)
@@ -898,7 +898,7 @@ def test_companion_dialog_and_wizard_adopt_selected_appimages(tmp_path, qt_app, 
         pump()
 
     assert sorted(path.name for path in managed_dir.iterdir()) == [
-        "SimHub.AppImage", "SimHub.AppImage.sim-launcher.json",
-        "irFFB.AppImage", "irFFB.AppImage.sim-launcher.json",
+        "SimHub.AppImage", "SimHub.AppImage.tuxgrid.json",
+        "irFFB.AppImage", "irFFB.AppImage.tuxgrid.json",
     ]
     window.close()

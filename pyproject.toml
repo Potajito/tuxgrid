@@ -3,9 +3,9 @@ requires = ["setuptools>=67"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sim-launcher-linux"
+name = "tuxgrid"
 version = "0.8"
-description = "Linux simulator launcher"
+description = "TuxGrid Sim Launcher — Linux simulator and companion launcher"
 requires-python = ">=3.13"
 dependencies = []
 
@@ -13,11 +13,11 @@ dependencies = []
 desktop = ["PySide6>=6.8,<7"]
 
 [project.scripts]
-sim-launcher = "sim_launcher.ui:main"
-sim-launcher-bridge = "sim_launcher.steam_bridge:main"
+tuxgrid = "tuxgrid.ui:main"
+tuxgrid-bridge = "tuxgrid.steam_bridge:main"
 
 [tool.setuptools.package-data]
-sim_launcher = ["qml/*.qml"]
+tuxgrid = ["qml/*.qml", "qml/*.svg"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

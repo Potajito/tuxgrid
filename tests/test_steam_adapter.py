@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from sim_launcher.steam_adapter import SteamLaunch
+from tuxgrid.steam_adapter import SteamLaunch
 
 
 CONFIG = {"environment": {}, "wrappers": []}
@@ -13,7 +13,7 @@ CONFIG = {"environment": {}, "wrappers": []}
 
 def test_fake_steam_reaches_bridge(tmp_path):
     fake_steam = tmp_path / "steam"
-    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = sys.argv[1].rsplit("/", 1)[-1]\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "socket")) + ', "--", sys.executable, "-c", "pass"])\n')
+    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = sys.argv[1].rsplit("/", 1)[-1]\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "socket")) + ', "--", sys.executable, "-c", "pass"])\n')
     fake_steam.chmod(0o700)
     old = os.environ.get("PYTHONPATH")
     os.environ["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
@@ -68,7 +68,7 @@ def test_delayed_bridge_can_still_run_fallback(tmp_path, monkeypatch, mode):
     fallback = tmp_path / "fallback.json"
     fallback.write_text(json.dumps(CONFIG))
     steam = tmp_path / "steam"
-    steam.write_text('#!' + sys.executable + '\nimport os,sys,time\ntime.sleep(0.3)\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--fallback", ' + repr(str(fallback)) + ', "--", sys.executable, "-c", ' + repr('from pathlib import Path; Path(' + repr(str(marker)) + ').touch()') + '])\n')
+    steam.write_text('#!' + sys.executable + '\nimport os,sys,time\ntime.sleep(0.3)\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--fallback", ' + repr(str(fallback)) + ', "--", sys.executable, "-c", ' + repr('from pathlib import Path; Path(' + repr(str(marker)) + ').touch()') + '])\n')
     steam.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     launch = SteamLaunch("1", CONFIG, tmp_path / "s", steam_executable=str(steam), ttl=0.08 if mode == "expiry" else 2)
@@ -86,9 +86,9 @@ def test_delayed_bridge_can_still_run_fallback(tmp_path, monkeypatch, mode):
 
 
 def test_unavailable_pidfd_has_manual_end(tmp_path, monkeypatch):
-    import sim_launcher.steam_broker as broker_module
+    import tuxgrid.steam_broker as broker_module
     fake_steam = tmp_path / "steam"
-    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "pass"])\n')
+    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "pass"])\n')
     fake_steam.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     def unavailable(*args):
@@ -108,7 +108,7 @@ def test_adapter_tracks_bridge_across_exec(tmp_path, monkeypatch):
     if not hasattr(os, "pidfd_open"):
         pytest.skip("pidfds unavailable")
     fake_steam = tmp_path / "steam"
-    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "import time; time.sleep(0.3)"])\n')
+    fake_steam.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", "import time; time.sleep(0.3)"])\n')
     fake_steam.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     async def run():
@@ -127,7 +127,7 @@ def test_failed_steam_request_reports_exit_without_claiming_definitive_failure(t
 
 
 def test_direct_adapters_for_same_app_cannot_overlap(tmp_path):
-    from sim_launcher.steam_session_lock import SteamSessionBusy
+    from tuxgrid.steam_session_lock import SteamSessionBusy
     async def exercise():
         first = SteamLaunch("1", CONFIG, tmp_path / "one", steam_executable="/bin/true", ttl=2)
         task = asyncio.create_task(first.run())

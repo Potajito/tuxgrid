@@ -1,5 +1,5 @@
 from pathlib import Path
-from sim_launcher.desktop_entry import parse_desktop_entry
+from tuxgrid.desktop_entry import parse_desktop_entry
 
 
 def test_parse_desktop_entry_basic(tmp_path: Path):
@@ -94,7 +94,7 @@ Type=Application
 
 
 def test_discover_desktop_entries(tmp_path: Path):
-    from sim_launcher.desktop_entry import discover_desktop_entries
+    from tuxgrid.desktop_entry import discover_desktop_entries
 
     # Valid app 1
     (tmp_path / "tinypedal.desktop").write_text("""[Desktop Entry]

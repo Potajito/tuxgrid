@@ -1,4 +1,4 @@
-"""Release version determination and bumping logic for Sim Launcher."""
+"""Release version determination and bumping logic for TuxGrid Sim Launcher."""
 
 from __future__ import annotations
 

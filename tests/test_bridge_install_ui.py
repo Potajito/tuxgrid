@@ -10,9 +10,9 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QApplication
 import pytest
 
-from sim_launcher import ui as ui_module
-from sim_launcher.profile_repo import SteamProfileRepository
-from sim_launcher.ui import MainWindow
+from tuxgrid import ui as ui_module
+from tuxgrid.profile_repo import SteamProfileRepository
+from tuxgrid.ui import MainWindow
 
 
 @pytest.fixture(scope="module")
@@ -21,11 +21,11 @@ def qt_app():
 
 
 def make_window(tmp_path, monkeypatch):
-    default_bridge = tmp_path / "data" / "sim-launcher" / "bridge"
+    default_bridge = tmp_path / "data" / "tuxgrid" / "bridge"
     monkeypatch.setattr(MainWindow, "_find_default_bridge", lambda _self: str(default_bridge))
     repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
     window = MainWindow(store=repo.legacy_store, repo=repo)
-    bundle = tmp_path / "appimage" / "sim-launcher-bridge"
+    bundle = tmp_path / "appimage" / "tuxgrid-bridge"
     bundle.parent.mkdir()
     bundle.write_bytes(b"bundled bridge")
     bundle.chmod(0o755)
@@ -44,11 +44,11 @@ def wait_for_install(window, qt_app):
 
 def fake_install(root, source):
     root.mkdir(parents=True, mode=0o700, exist_ok=True)
-    installed = root / "releases" / "test" / "bin" / "sim-launcher-bridge"
+    installed = root / "releases" / "test" / "bin" / "tuxgrid-bridge"
     installed.parent.mkdir(parents=True, mode=0o700)
     installed.write_bytes(source.read_bytes())
     installed.chmod(0o700)
-    (root / "bridge").symlink_to(Path("releases") / "test" / "bin" / "sim-launcher-bridge")
+    (root / "bridge").symlink_to(Path("releases") / "test" / "bin" / "tuxgrid-bridge")
 
 
 @pytest.mark.parametrize("button_name", ["installBridgeWarningButton", "installBridgeSetupButton"])

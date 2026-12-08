@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry point to determine the next release version for Sim Launcher."""
+"""CLI entry point to determine the next release version for TuxGrid Sim Launcher."""
 
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "src"))
 
-from sim_launcher.versioning import main
+from tuxgrid.versioning import main
 
 if __name__ == "__main__":
     main()

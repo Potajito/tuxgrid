@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI entry point to compose and verify Sim Launcher AppImage release metadata."""
+"""CLI entry point to compose and verify TuxGrid Sim Launcher AppImage release metadata."""
 
 import argparse
 import os
@@ -11,13 +11,13 @@ import sys
 root = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root / "src"))
 
-from sim_launcher import appimage_release
-from sim_launcher.appimage_release import ReleaseMetadataError
+from tuxgrid import appimage_release
+from tuxgrid.appimage_release import ReleaseMetadataError
 
 
 def origin_url() -> str | None:
     """Origin remote of the checkout, supplied by a build container or read with Git."""
-    supplied = os.environ.get("SIM_LAUNCHER_ORIGIN_URL", "").strip()
+    supplied = os.environ.get("TUXGRID_ORIGIN_URL", "").strip()
     if supplied:
         return supplied
     try:
@@ -32,7 +32,7 @@ def origin_url() -> str | None:
 
 def repository() -> str | None:
     return appimage_release.release_repository(
-        override=os.environ.get("SIM_LAUNCHER_RELEASE_REPOSITORY"),
+        override=os.environ.get("TUXGRID_RELEASE_REPOSITORY"),
         github_repository=os.environ.get("GITHUB_REPOSITORY"),
         origin_url=origin_url(),
     )

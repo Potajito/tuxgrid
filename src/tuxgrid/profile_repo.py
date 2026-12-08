@@ -1,7 +1,7 @@
 """Repository for managing multiple versioned Steam profiles safely.
 
-Profiles are stored in a dedicated user-private directory ($XDG_CONFIG_HOME/sim-launcher/profiles/),
-while preserving backward-compatibility with the default legacy single profile ($XDG_CONFIG_HOME/sim-launcher/steam-profile.json).
+Profiles are stored in a dedicated user-private directory ($XDG_CONFIG_HOME/tuxgrid/profiles/),
+while preserving backward-compatibility with the default legacy single profile ($XDG_CONFIG_HOME/tuxgrid/steam-profile.json).
 """
 from __future__ import annotations
 

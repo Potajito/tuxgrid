@@ -1,6 +1,6 @@
 # Desktop UI and profile management (milestone 3 completed)
 
-Sim Launcher provides a modern, motorsport-themed desktop interface built with PySide6 and QtQuick. It manages multi-profile collections, preflight checks, guided Steam bridge setup, and asynchronous launch sessions without blocking the UI event loop.
+TuxGrid Sim Launcher provides a modern, motorsport-themed desktop interface built with PySide6 and QtQuick. It manages multi-profile collections, preflight checks, guided Steam bridge setup, and asynchronous launch sessions without blocking the UI event loop.
 
 ## Running the application
 
@@ -8,13 +8,13 @@ With Python 3.13 and PySide6 installed (including `QtQuick` and `QtQml`), instal
 
 ```sh
 python3 -m pip install -e '.[desktop]'
-sim-launcher
+tuxgrid
 ```
 
 Or run directly from the checkout:
 
 ```sh
-PYTHONPATH=src python3 -m sim_launcher.ui
+PYTHONPATH=src python3 -m tuxgrid.ui
 ```
 
 A graphical desktop environment is required. For testing in headless or container environments, set `QT_QPA_PLATFORM=offscreen`.
@@ -46,8 +46,8 @@ A graphical desktop environment is required. For testing in headless or containe
   - One-click profile creation into the repository and immediate activation in the editor.
 
 ### 2. Profile management and multi-profile storage
-- Profiles are stored under `$XDG_CONFIG_HOME/sim-launcher/profiles/<id>.json` as version 1 JSON documents.
-- Full backward compatibility with the single legacy profile at `$XDG_CONFIG_HOME/sim-launcher/steam-profile.json` (listed as the default profile).
+- Profiles are stored under `$XDG_CONFIG_HOME/tuxgrid/profiles/<id>.json` as version 1 JSON documents.
+- Full backward compatibility with the single legacy profile at `$XDG_CONFIG_HOME/tuxgrid/steam-profile.json` (listed as the default profile).
 - Actions to create, edit, duplicate, and delete profiles.
 - Direct JSON view/editor tab synchronized two-way with the visual form controls.
 
@@ -74,7 +74,7 @@ A graphical desktop environment is required. For testing in headless or containe
 - The AppImage includes a standalone bridge that can be installed or updated from Steam Setup. The Session view also offers installation when the configured bridge is missing. Installation is per-user and does not change Steam launch options.
 - Automatically generates the one-time Steam Launch Options string:
   ```text
-  "/path/to/sim-launcher-bridge" --socket "/run/user/1000/sim-launcher/bridge.sock" --fallback "/path/to/fallback.json" -- %command%
+  "/path/to/tuxgrid-bridge" --socket "/run/user/1000/tuxgrid/bridge.sock" --fallback "/path/to/fallback.json" -- %command%
   ```
 - One-click copy to system clipboard.
 - Backup and review bundle generator: safely creates an isolated private directory with a byte-for-byte copy of the user's current launch options, proposed `fallback.json`, `steam-options.txt`, and a `READY` marker.
@@ -95,7 +95,7 @@ A graphical desktop environment is required. For testing in headless or containe
   - `SimComboBox`: Custom dropdown with dark styling, vector chevron indicator, and styled popup delegate list.
   - `SimTabBar` & `SimTabButton`: Modern dark tab navigation with active state highlights, eliminating native Qt Widgets / Fusion platform styling.
 - **Iconography and Typography:**
-  - Standardized vector SVG application icon (`wheel with arrow`) located at `src/sim_launcher/qml/sim-launcher.svg` and `packaging/appimage/sim-launcher.svg`.
+  - Standardized vector SVG application icon (`wheel with arrow`) located at `src/tuxgrid/qml/tuxgrid.svg` and `packaging/appimage/tuxgrid.svg`.
   - Button and tab labels avoid leading emojis or whitespace to ensure clean rendering across diverse Linux font configurations.
 - **Layout Robustness:**
   - Responsive down to the minimum supported window size of 850×680.

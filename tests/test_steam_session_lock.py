@@ -5,14 +5,14 @@ import sys
 
 import pytest
 
-from sim_launcher.steam_session_lock import SteamSessionBusy, SteamSessionLock
+from tuxgrid.steam_session_lock import SteamSessionBusy, SteamSessionLock
 
 
 def test_locks_same_app_across_processes_and_keeps_file(tmp_path):
     lock = SteamSessionLock(tmp_path, "266410")
     path = tmp_path / "session-266410.lock"
     original = path.stat().st_ino
-    code = ('from pathlib import Path\nfrom sim_launcher.steam_session_lock import SteamSessionLock, SteamSessionBusy\n'
+    code = ('from pathlib import Path\nfrom tuxgrid.steam_session_lock import SteamSessionLock, SteamSessionBusy\n'
             'import sys\ntry: SteamSessionLock(Path(sys.argv[1]), "266410")\n'
             'except SteamSessionBusy: sys.exit(17)\nsys.exit(0)\n')
     env = os.environ.copy()

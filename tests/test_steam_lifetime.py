@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from sim_launcher.steam_lifetime import BridgeLifetime
+from tuxgrid.steam_lifetime import BridgeLifetime
 
 
 def test_pidfd_tracks_process_and_releases_handle():

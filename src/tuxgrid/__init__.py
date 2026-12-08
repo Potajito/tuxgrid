@@ -25,6 +25,6 @@ def _source_version() -> str:
     return "0.8"
 
 
-__version__ = os.environ.get("SIM_LAUNCHER_VERSION") or (
+__version__ = os.environ.get("TUXGRID_VERSION") or (
     _version_file.read_text(encoding="utf-8").strip() if _version_file.is_file() else _source_version()
 )

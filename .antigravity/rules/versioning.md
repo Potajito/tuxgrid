@@ -1,6 +1,6 @@
 # Release Versioning Rules
 
-These rules govern version numbering, git tag conventions, and automated release generation for Sim Launcher.
+These rules govern version numbering, git tag conventions, and automated release generation for TuxGrid Sim Launcher.
 
 ## 1. Release Cadence & Automated Bumping
 - **Baseline**: Initial release is `0.1` (`v0.1`).
@@ -10,7 +10,7 @@ These rules govern version numbering, git tag conventions, and automated release
 - **Naming Conventions**:
   - Git tag format: `v<MAJOR>.<MINOR>` (e.g. `v0.1`, `v0.2`, `v1.0`).
   - GitHub release title: `<MAJOR>.<MINOR>` (e.g. `0.1`, `0.2`, `1.0`).
-  - GitHub release assets: `Sim_Launcher-<version>-x86_64.AppImage` and its `.zsync` control file, published together.
+  - GitHub release assets: `TuxGrid-<version>-x86_64.AppImage` and its `.zsync` control file, published together.
 
 ## 2. Override Mechanisms ("Unless Told Otherwise")
 The automated `+0.1` bump can be overridden through any of the following mechanisms:
@@ -26,5 +26,5 @@ The automated `+0.1` bump can be overridden through any of the following mechani
    - When triggering `appimage-release.yml` manually via `workflow_dispatch`, an explicit version can be provided in the `version` input.
 
 ## 3. Implementation and Verification
-- Logic is implemented in `src/sim_launcher/versioning.py` and wrapped by `tools/determine_release_version.py`.
+- Logic is implemented in `src/tuxgrid/versioning.py` and wrapped by `tools/determine_release_version.py`.
 - Automated test coverage is maintained in `tests/test_versioning.py`.

@@ -10,14 +10,14 @@ checksum=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
 
 [[ $(uname -m) == x86_64 ]] || { echo 'Only x86_64 builds are supported.' >&2; exit 1; }
 "$python" -c 'import sys; assert sys.version_info[:2] == (3, 13), "Python 3.13 is required"'
-build_version=${SIM_LAUNCHER_BUILD_VERSION:-}
+build_version=${TUXGRID_BUILD_VERSION:-}
 if [[ -z $build_version ]]; then
-    command -v git >/dev/null || { echo 'Git is required to determine the release version; alternatively set SIM_LAUNCHER_BUILD_VERSION.' >&2; exit 1; }
+    command -v git >/dev/null || { echo 'Git is required to determine the release version; alternatively set TUXGRID_BUILD_VERSION.' >&2; exit 1; }
     build_version=$(git -C "$root" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)
     build_version=${build_version#v}
 fi
 if [[ -z $build_version ]]; then
-    echo 'No release tag found; fetch tags or set SIM_LAUNCHER_BUILD_VERSION.' >&2
+    echo 'No release tag found; fetch tags or set TUXGRID_BUILD_VERSION.' >&2
     exit 1
 fi
 [[ $build_version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Invalid build version: $build_version" >&2; exit 1; }
@@ -41,31 +41,31 @@ fi
 [[ -x "$appimagetool" ]] || { echo "appimagetool is not executable: $appimagetool" >&2; exit 1; }
 
 mkdir -p "$work"
-output="$root/dist/Sim_Launcher-${build_version}-x86_64.AppImage"
+output="$root/dist/TuxGrid-${build_version}-x86_64.AppImage"
 printf '%s\n' "$build_version" > "$work/_build_version.txt"
-"$venv/bin/python" -m PyInstaller --noconfirm --clean --onedir --name sim-launcher \
+"$venv/bin/python" -m PyInstaller --noconfirm --clean --onedir --name tuxgrid \
     --distpath "$work/pyinstaller-dist" --workpath "$work/pyinstaller-work" --specpath "$work" \
-    --paths "$root/src" --add-data "$root/src/sim_launcher/qml:sim_launcher/qml" \
-    --add-data "$work/_build_version.txt:sim_launcher" \
+    --paths "$root/src" --add-data "$root/src/tuxgrid/qml:tuxgrid/qml" \
+    --add-data "$work/_build_version.txt:tuxgrid" \
     --runtime-hook "$root/packaging/appimage/restore_library_path.py" \
     "$root/packaging/appimage/launcher.py"
 
 # Ship a standalone host bridge beside the launcher. The UI copies this binary
 # into the user's private data directory when they choose Install Bridge.
-"$venv/bin/python" -m PyInstaller --noconfirm --clean --onefile --name sim-launcher-bridge \
+"$venv/bin/python" -m PyInstaller --noconfirm --clean --onefile --name tuxgrid-bridge \
     --distpath "$work/bridge-dist" --workpath "$work/bridge-work" --specpath "$work/bridge-spec" \
     --paths "$root/src" "$root/packaging/appimage/bridge_launcher.py"
 
-appdir="$work/SimLauncher.AppDir"
+appdir="$work/TuxGrid.AppDir"
 rm -rf -- "$appdir"
 mkdir -p "$appdir/usr/bin"
-cp -a "$work/pyinstaller-dist/sim-launcher/." "$appdir/usr/bin/"
-install -m 0755 "$work/bridge-dist/sim-launcher-bridge" "$appdir/usr/bin/sim-launcher-bridge"
-cp "$root/packaging/appimage/sim-launcher.desktop" "$root/packaging/appimage/sim-launcher.svg" "$appdir/"
+cp -a "$work/pyinstaller-dist/tuxgrid/." "$appdir/usr/bin/"
+install -m 0755 "$work/bridge-dist/tuxgrid-bridge" "$appdir/usr/bin/tuxgrid-bridge"
+cp "$root/packaging/appimage/tuxgrid.desktop" "$root/packaging/appimage/tuxgrid.svg" "$appdir/"
 
 # Gear Lever shows X-AppImage-Version as the installed version. Both keys must
 # stay in the leading [Desktop Entry] group.
-desktop="$appdir/sim-launcher.desktop"
+desktop="$appdir/tuxgrid.desktop"
 [[ $(head -n 1 "$desktop") == '[Desktop Entry]' ]] || { echo 'The desktop entry must start with [Desktop Entry].' >&2; exit 1; }
 if grep -q -E '^X-App(Image-Version|Update-Info)=' "$desktop"; then
     echo 'The desktop entry must leave X-AppImage-Version and X-AppUpdate-Info to the build.' >&2
@@ -73,7 +73,7 @@ if grep -q -E '^X-App(Image-Version|Update-Info)=' "$desktop"; then
 fi
 update_information=$("$python" "$root/tools/appimage_release.py" update-info "$build_version")
 if [[ -z $update_information ]]; then
-    echo 'No GitHub repository found for this checkout; building without update information. Set SIM_LAUNCHER_RELEASE_REPOSITORY=owner/repository to embed it.' >&2
+    echo 'No GitHub repository found for this checkout; building without update information. Set TUXGRID_RELEASE_REPOSITORY=owner/repository to embed it.' >&2
 fi
 {
     echo '[Desktop Entry]'
@@ -86,7 +86,7 @@ cat > "$appdir/AppRun" <<'APPRUN'
 #!/usr/bin/env bash
 set -e
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-exec "$here/usr/bin/sim-launcher" "$@"
+exec "$here/usr/bin/tuxgrid" "$@"
 APPRUN
 chmod +x "$appdir/AppRun"
 rm -f "$output" "$output.zsync"

@@ -60,12 +60,12 @@ def run_wrapper(tmp_path, *, launcher="distrobox", origin=None, **settings):
 
 @pytest.mark.parametrize("override,expected", [(None, "0.5"), ("2.3", "2.3")])
 def test_build_passes_version_and_does_not_retry_failed_build(tmp_path, override, expected):
-    settings = {} if override is None else {"SIM_LAUNCHER_BUILD_VERSION": override}
+    settings = {} if override is None else {"TUXGRID_BUILD_VERSION": override}
 
     args = run_wrapper(tmp_path, origin=ORIGIN, **settings)
 
-    assert f"SIM_LAUNCHER_BUILD_VERSION={expected}" in args
-    assert f"SIM_LAUNCHER_ORIGIN_URL={ORIGIN}" in args
+    assert f"TUXGRID_BUILD_VERSION={expected}" in args
+    assert f"TUXGRID_ORIGIN_URL={ORIGIN}" in args
     assert args[-1].endswith("/tools/build_appimage.sh")
     assert not (tmp_path / "podman-called").exists()
 
@@ -73,22 +73,22 @@ def test_build_passes_version_and_does_not_retry_failed_build(tmp_path, override
 def test_build_passes_no_origin_remote_when_the_checkout_has_none(tmp_path):
     args = run_wrapper(tmp_path)
 
-    assert "SIM_LAUNCHER_BUILD_VERSION=0.5" in args
-    assert [arg for arg in args if arg.startswith("SIM_LAUNCHER_ORIGIN_URL=")] == []
+    assert "TUXGRID_BUILD_VERSION=0.5" in args
+    assert [arg for arg in args if arg.startswith("TUXGRID_ORIGIN_URL=")] == []
 
 
 def test_build_passes_an_explicit_repository_instead_of_the_origin_remote(tmp_path):
-    args = run_wrapper(tmp_path, origin=ORIGIN, SIM_LAUNCHER_RELEASE_REPOSITORY="fork/launcher")
+    args = run_wrapper(tmp_path, origin=ORIGIN, TUXGRID_RELEASE_REPOSITORY="fork/launcher")
 
-    assert "SIM_LAUNCHER_RELEASE_REPOSITORY=fork/launcher" in args
-    assert [arg for arg in args if arg.startswith("SIM_LAUNCHER_ORIGIN_URL=")] == []
+    assert "TUXGRID_RELEASE_REPOSITORY=fork/launcher" in args
+    assert [arg for arg in args if arg.startswith("TUXGRID_ORIGIN_URL=")] == []
 
 
 def test_podman_path_receives_the_same_environment(tmp_path):
     args = run_wrapper(tmp_path, launcher="podman", origin=ORIGIN)
 
-    assert "SIM_LAUNCHER_BUILD_VERSION=0.5" in args
-    assert f"SIM_LAUNCHER_ORIGIN_URL={ORIGIN}" in args
-    assert args[args.index("SIM_LAUNCHER_BUILD_VERSION=0.5") - 1] == "--env"
-    assert args[args.index(f"SIM_LAUNCHER_ORIGIN_URL={ORIGIN}") - 1] == "--env"
+    assert "TUXGRID_BUILD_VERSION=0.5" in args
+    assert f"TUXGRID_ORIGIN_URL={ORIGIN}" in args
+    assert args[args.index("TUXGRID_BUILD_VERSION=0.5") - 1] == "--env"
+    assert args[args.index(f"TUXGRID_ORIGIN_URL={ORIGIN}") - 1] == "--env"
     assert (tmp_path / "podman-called").exists()

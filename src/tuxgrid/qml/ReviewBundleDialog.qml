@@ -125,7 +125,7 @@ Dialog {
             Text { text: "Bundle Directory:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 125 }
             TextField {
                 id: bundleDirField
-                placeholderText: "e.g. ~/.config/sim-launcher/steam-review"
+                placeholderText: "e.g. ~/.config/tuxgrid/steam-review"
                 placeholderTextColor: "#64748b"
                 Layout.fillWidth: true
                 implicitHeight: 36

@@ -25,10 +25,10 @@ def default_socket_path() -> Path:
     """Return a secure, user-private socket path for the Steam broker."""
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime and os.path.isabs(runtime):
-        base = Path(runtime) / "sim-launcher"
+        base = Path(runtime) / "tuxgrid"
     else:
         state = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-        base = Path(state) / "sim-launcher"
+        base = Path(state) / "tuxgrid"
     base.mkdir(parents=True, mode=0o700, exist_ok=True)
     try:
         os.chmod(base, 0o700)

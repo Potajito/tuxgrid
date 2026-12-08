@@ -56,4 +56,4 @@ Read and follow [docs/ui-style-guide.md](docs/ui-style-guide.md) as the authorit
   - Horizontal scroll containers (e.g., preset chips in `ScrollView`) must specify `implicitWidth: 0` (or a bounded width) and use a simple `Row` rather than `RowLayout` to prevent children from inflating parent layouts.
   - Descriptive text rows must specify `wrapMode: Text.WordWrap`, `Layout.fillWidth: true`, and `elide: Text.ElideRight` where applicable.
 - **No unstyled QMessageBox**: Never use native `QMessageBox` popups. Use custom styled modal dialogs adhering to the dark palette (`ConfirmDiscardDialog`, `ActiveSessionCloseDialog`).
-- **Branding and icon synchronization**: Keep the official vector SVG icon (wheel with arrow) synchronized between `src/sim_launcher/qml/sim-launcher.svg` and `packaging/appimage/sim-launcher.svg`. Maintain `MainWindow.setWindowIcon`.
+- **Branding and icon synchronization**: Keep the official vector SVG icon (wheel with arrow) synchronized between `src/tuxgrid/qml/tuxgrid.svg` and `packaging/appimage/tuxgrid.svg`. Maintain `MainWindow.setWindowIcon`.

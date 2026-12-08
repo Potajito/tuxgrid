@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 import pytest
 
-from sim_launcher.steam_discovery import (
+from tuxgrid.steam_discovery import (
     SteamGame,
     discover_steam_games,
     find_library_folders,

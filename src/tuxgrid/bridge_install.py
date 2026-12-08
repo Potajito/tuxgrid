@@ -28,7 +28,7 @@ def _private_directory(path: Path) -> None:
 def _link_target(release_id: str) -> Path:
     if not RELEASE.fullmatch(release_id):
         raise ValueError("invalid release ID")
-    return Path("releases") / release_id / "bin" / "sim-launcher-bridge"
+    return Path("releases") / release_id / "bin" / "tuxgrid-bridge"
 
 
 def _verify_existing_link(root: Path) -> None:
@@ -39,7 +39,7 @@ def _verify_existing_link(root: Path) -> None:
         raise FileExistsError(f"refusing to replace unmanaged path: {link}")
     target = Path(os.readlink(link))
     parts = target.parts
-    if len(parts) != 4 or parts[0] != "releases" or parts[2:] != ("bin", "sim-launcher-bridge") or not RELEASE.fullmatch(parts[1]):
+    if len(parts) != 4 or parts[0] != "releases" or parts[2:] != ("bin", "tuxgrid-bridge") or not RELEASE.fullmatch(parts[1]):
         raise FileExistsError(f"refusing to replace unmanaged symlink: {link}")
 
 
@@ -64,7 +64,7 @@ def _smoke(bridge: Path) -> None:
     for key in ("PYTHONPATH", "PYTHONHOME", "LD_LIBRARY_PATH", "LD_PRELOAD",
                 "QT_PLUGIN_PATH", "QML2_IMPORT_PATH"):
         environment.pop(key, None)
-    with tempfile.TemporaryDirectory(prefix="sim-launcher-smoke-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tuxgrid-smoke-") as tmp:
         result = subprocess.run([str(bridge), "--socket", str(Path(tmp) / "absent"), "--",
                                  printf, "%s\\n", "a b", ""],
                                 cwd=tmp, env=environment, stdin=subprocess.DEVNULL,
@@ -134,7 +134,7 @@ def install_bundled(root: Path, bridge_source: Path) -> str:
         binary_dir = release_dir / "bin"
         binary_dir.mkdir(parents=True, mode=0o700)
         try:
-            installed_bridge = binary_dir / "sim-launcher-bridge"
+            installed_bridge = binary_dir / "tuxgrid-bridge"
             shutil.copyfile(bridge_source, installed_bridge)
             installed_bridge.chmod(0o700)
             _activate(root, release_id)
@@ -161,7 +161,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     default_data = os.environ.get("XDG_DATA_HOME")
     data_dir = Path(default_data) if default_data and os.path.isabs(default_data) else Path.home() / ".local/share"
-    parser.add_argument("--root", type=Path, default=data_dir / "sim-launcher", help="private host install directory")
+    parser.add_argument("--root", type=Path, default=data_dir / "tuxgrid", help="private host install directory")
     parser.add_argument("--source", type=Path, default=Path(__file__).resolve().parents[2], help="local source checkout")
     parser.add_argument("--rollback", metavar="RELEASE_ID", help="reactivate a retained release")
     args = parser.parse_args()

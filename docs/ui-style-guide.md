@@ -1,12 +1,12 @@
-# Sim Launcher UI Style Guide & Visual Consistency Rules
+# TuxGrid Sim Launcher UI Style Guide & Visual Consistency Rules
 
-This document defines the visual design system, layout conventions, component rules, and interaction patterns for the Sim Launcher Linux desktop application. All contributors and automated agents must adhere to these rules to maintain a coherent, high-performance, dark motorsport aesthetic across the entire application.
+This document defines the visual design system, layout conventions, component rules, and interaction patterns for the TuxGrid Sim Launcher Linux desktop application. All contributors and automated agents must adhere to these rules to maintain a coherent, high-performance, dark motorsport aesthetic across the entire application.
 
 ---
 
 ## 1. Visual Theme & Dark Motorsport Aesthetic
 
-Sim Launcher uses a modern dark motorsport aesthetic inspired by racing telemetry systems and sim-racing dashboards.
+TuxGrid Sim Launcher uses a modern dark motorsport aesthetic inspired by racing telemetry systems and sim-racing dashboards.
 
 ### 1.1 Color Palette
 
@@ -76,7 +76,7 @@ Linux desktop font configurations vary wildly. Many systems lack color emoji fon
 All UI controls must use the project's custom Qt Quick components. Never instantiate bare, unstyled Qt Quick Controls.
 
 ```
-src/sim_launcher/qml/
+src/tuxgrid/qml/
 ├── SimButton.qml        # Styled button with primary, secondary, danger, and outline variants
 ├── SimComboBox.qml      # Styled dropdown with custom popup and vector chevron indicator
 ├── SimTabBar.qml        # Dark tab bar container
@@ -278,4 +278,4 @@ To prevent horizontal clipping and ensure clean borders:
   - On KDE Plasma: invoke `kdialog` with `--attach <winId>` and proper filter strings so users get full Dolphin bookmarks, previews, and places.
   - On GNOME: invoke `zenity`.
   - Fallback: portal-enabled `QFileDialog` with `QT_USE_PORTAL=1`.
-- **Application Icon**: The official vector SVG icon (`wheel with arrow`) must be kept synchronized between `src/sim_launcher/qml/sim-launcher.svg` and `packaging/appimage/sim-launcher.svg`.
+- **Application Icon**: The official vector SVG icon (`wheel with arrow`) must be kept synchronized between `src/tuxgrid/qml/tuxgrid.svg` and `packaging/appimage/tuxgrid.svg`.

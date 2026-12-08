@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from sim_launcher.profile import Command, Profile, ProfileStore, Readiness, Step, Wrapper, validate_profile
+from tuxgrid.profile import Command, Profile, ProfileStore, Readiness, Step, Wrapper, validate_profile
 
 
 class ProfileTests(unittest.TestCase):

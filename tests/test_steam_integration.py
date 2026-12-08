@@ -5,13 +5,13 @@ from pathlib import Path
 import subprocess
 import sys
 
-from sim_launcher.steam_broker import SteamBroker
-from sim_launcher.steam_request import SteamRequest
+from tuxgrid.steam_broker import SteamBroker
+from tuxgrid.steam_request import SteamRequest
 
 
 def run_bridge(socket_path, output, fallback=None):
     fake = "import json,os,sys;open(sys.argv[1], 'w').write(json.dumps({'argv':sys.argv[2:], 'empty':os.environ.get('EMPTY'), 'removed':'REMOVE' in os.environ}))"
-    command = [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", str(socket_path)]
+    command = [sys.executable, "-m", "tuxgrid.steam_bridge", "--socket", str(socket_path)]
     if fallback:
         command.extend(["--fallback", str(fallback)])
     command.extend(["--", sys.executable, "-c", fake, str(output), "space argument", "", "$literal"])

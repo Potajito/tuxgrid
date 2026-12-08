@@ -21,7 +21,7 @@ Companion runner          Direct launch adapter       Steam adapter
 - **AppImage release metadata:** the AppImage names its GitHub releases through embedded update information and a desktop entry key, and each release ships a `.zsync` control file whose SHA-1 update managers compare with the installed file. `tools/appimage_release.py` composes and verifies them.
 - **Session controller:** manage one active session initially; record per-step results, owned processes, timeouts and errors. UI closure and controller crash behavior must be explicit and tested.
 - **Adapters:** encapsulate Steam launch requests and direct commands. Requesting a Steam launch is not proof the game started; Steam client/launcher PID lifetime is not the game lifetime.
-- **Bridge:** a stable, user-accessible executable installed on the host and invoked in Steam launch options as `"/path/to/sim-launcher-bridge" %command%`. Receive Steam's actual argument vector, obtain the intended profile's immutable per-session launch configuration, then execute the wrapper chain and command without flattening arguments into a shell string.
+- **Bridge:** a stable, user-accessible executable installed on the host and invoked in Steam launch options as `"/path/to/tuxgrid-bridge" %command%`. Receive Steam's actual argument vector, obtain the intended profile's immutable per-session launch configuration, then execute the wrapper chain and command without flattening arguments into a shell string.
 - **Readiness and process services:** run checks without blocking the UI; separate process spawned, ready, failed and exited states. Record ownership only when established.
 
 ## Steam handoff
@@ -52,7 +52,7 @@ The current direct-command implementation and its precise ownership and shutdown
 ## Suggested layout
 
 ```text
-src/sim_launcher/
+src/tuxgrid/
   domain/          profiles, validation, session states
   orchestration/   sequencing, readiness, lifecycle
   adapters/        steam, direct commands, process access

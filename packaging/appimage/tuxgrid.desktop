@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Sim Launcher
+Name=TuxGrid Sim Launcher
 Comment=Launch simulators and companion applications
-Exec=sim-launcher
-Icon=sim-launcher
+Exec=tuxgrid
+Icon=tuxgrid
 Categories=Game;Utility;
 Terminal=false

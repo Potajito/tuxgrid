@@ -5,13 +5,13 @@ import subprocess
 import pytest
 
 
-from sim_launcher import bridge_install as installer
+from tuxgrid import bridge_install as installer
 
 
 def fake_venv(monkeypatch, *, fail_smoke=False):
     def create(_self, path):
         (path / "bin").mkdir()
-        for name in ("python", "sim-launcher-bridge"):
+        for name in ("python", "tuxgrid-bridge"):
             executable = path / "bin" / name
             executable.write_text("placeholder")
             executable.chmod(0o700)
@@ -100,7 +100,7 @@ def test_interruption_after_switch_keeps_active_release(tmp_path, monkeypatch):
 
 
 def test_bundled_install_copies_executable_and_switches_atomically(tmp_path, monkeypatch):
-    bundled = tmp_path / "appimage" / "sim-launcher-bridge"
+    bundled = tmp_path / "appimage" / "tuxgrid-bridge"
     bundled.parent.mkdir()
     bundled.write_bytes(b"standalone bridge")
     bundled.chmod(0o755)
@@ -120,7 +120,7 @@ def test_bundled_install_copies_executable_and_switches_atomically(tmp_path, mon
 
 
 def test_failed_bundled_upgrade_keeps_previous_bridge(tmp_path, monkeypatch):
-    bundled = tmp_path / "sim-launcher-bridge"
+    bundled = tmp_path / "tuxgrid-bridge"
     bundled.write_bytes(b"standalone bridge")
     bundled.chmod(0o755)
     root = tmp_path / "data"
@@ -139,7 +139,7 @@ def test_failed_bundled_upgrade_keeps_previous_bridge(tmp_path, monkeypatch):
 
 
 def test_bundled_install_refuses_non_executable_source_and_insecure_root(tmp_path):
-    bundled = tmp_path / "sim-launcher-bridge"
+    bundled = tmp_path / "tuxgrid-bridge"
     bundled.write_bytes(b"standalone bridge")
     root = tmp_path / "data"
     with pytest.raises(ValueError, match="not executable"):

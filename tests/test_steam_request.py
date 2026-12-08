@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from sim_launcher.steam_request import SteamRequest
+from tuxgrid.steam_request import SteamRequest
 
 
 def test_claim_is_one_shot_and_snapshot_is_immutable():
