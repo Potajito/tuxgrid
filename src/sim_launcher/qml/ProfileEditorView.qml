@@ -830,13 +830,23 @@ Item {
                                         leftPadding: 8
                                         rightPadding: 8
                                         color: "#f8fafc"
+                                        placeholderTextColor: "#cbd5e1"
                                         background: Rectangle { color: "#282d40"; radius: 3 }
                                         onEditingFinished: if (root.ctrl) root.ctrl.updateEnvValue(index, text, false)
                                     }
 
                                     CheckBox {
+                                        id: unsetCheckBox
                                         text: "Unset"
                                         checked: modelData.is_unset || false
+                                        contentItem: Text {
+                                            leftPadding: unsetCheckBox.indicator.width + unsetCheckBox.spacing
+                                            text: unsetCheckBox.text
+                                            font: unsetCheckBox.font
+                                            color: "#f8fafc"
+                                            verticalAlignment: Text.AlignVCenter
+                                            elide: Text.ElideRight
+                                        }
                                         onToggled: if (root.ctrl) root.ctrl.updateEnvValue(index, "", checked)
                                     }
 

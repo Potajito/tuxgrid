@@ -36,18 +36,27 @@ class DirectSteamSession(Session):
     async def cleanup_children(self) -> None:
         # Only signal children we started, never other processes sharing a Wine prefix.
         for process, stop in reversed(self._owned):
-            if not stop or process.returncode is not None:
+            if not stop:
                 continue
             try:
                 os.killpg(process.pid, signal.SIGTERM)
-                await asyncio.wait_for(process.wait(), self.terminate_timeout)
             except ProcessLookupError:
-                pass
-            except TimeoutError:
+                continue
+            # The wrapper can exit before its children, so waiting for the
+            # wrapper alone says nothing about the rest of its process group.
+            deadline = asyncio.get_running_loop().time() + self.terminate_timeout
+            while asyncio.get_running_loop().time() < deadline:
+                try:
+                    os.killpg(process.pid, 0)
+                except ProcessLookupError:
+                    break
+                await asyncio.sleep(0.05)
+            else:
                 try:
                     os.killpg(process.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
+            if process.returncode is None:
                 await process.wait()
 
     async def run_steam_command(self, command: list[str], environment: dict[str, str],

@@ -88,3 +88,7 @@ On x86_64 Linux, install Python 3.13 with its shared library and `venv` module, 
 When `zsyncmake` is installed, the build also writes `Sim_Launcher-0.8-x86_64.AppImage.zsync` beside the AppImage. This is the control file update managers compare with an installed copy, so publish it together with the AppImage. The update information inside the AppImage names the GitHub releases of the checkout's `origin` remote; set `SIM_LAUNCHER_RELEASE_REPOSITORY=owner/repository` to name another one. `python3 tools/appimage_release.py verify` checks a built AppImage, its control file and the desktop entry extracted from it with `--appimage-extract sim-launcher.desktop`; see its help for the arguments.
 
 The filename above is an example; use the version printed by the build. The build creates an isolated environment, installs its pinned dependencies and downloads a checksum-verified appimagetool. It uses the latest reachable release tag for the displayed version; fetch tags if needed, or set `SIM_LAUNCHER_BUILD_VERSION` explicitly when building without them. Set `PYTHON` to a Python 3.13 executable or `APPIMAGETOOL` to an existing executable if needed. The AppImage can install its bundled bridge to a stable location in your user account; installing or updating the bridge does not change Steam's launch options. Compatibility with older distributions depends on the build system's libraries; if FUSE is unavailable, try `--appimage-extract-and-run`.
+
+## Acknowledgment
+
+This tool was created with the help of AI.

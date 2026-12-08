@@ -57,3 +57,29 @@ def test_steam_play_cleans_up_owned_companion_after_game_exits(tmp_path):
     result = subprocess.run([sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", str(tmp_path / "runtime" / "bridge.sock"), "--", sys.executable, "-c", "pass"], env=env, capture_output=True, timeout=10)
     assert result.returncode == 0, result.stderr
     assert not Path('/proc', pidfile.read_text()).exists()
+
+
+def test_steam_play_cleans_up_group_after_companion_wrapper_exits(tmp_path):
+    config = tmp_path / "config"
+    ready = tmp_path / "ready"
+    stopped = tmp_path / "stopped"
+    child = (
+        "import pathlib,signal,sys,time; "
+        "signal.signal(signal.SIGTERM, lambda *_: (pathlib.Path(sys.argv[2]).touch(), sys.exit(0))); "
+        "pathlib.Path(sys.argv[1]).touch(); time.sleep(30)"
+    )
+    wrapper = ("import pathlib,subprocess,sys,time; "
+               "subprocess.Popen([sys.executable, '-c', sys.argv[1], *sys.argv[2:]]); "
+               "p=pathlib.Path(sys.argv[2]); "
+               "exec('while not p.exists():\\n time.sleep(.01)')")
+    step = Step("companion", Command(sys.executable, ("-c", wrapper, child, str(ready), str(stopped))),
+                readiness=Readiness("path", str(ready)), stop_on_end=True)
+    SteamProfileStore(config / "sim-launcher" / "steam-profile.json").save(
+        SteamProfile("test", "123", before=(step,)))
+    env = dict(os.environ, XDG_CONFIG_HOME=str(config), SteamAppId="123",
+               PYTHONPATH=str(Path(__file__).resolve().parents[1] / "src"))
+    result = subprocess.run([sys.executable, "-m", "sim_launcher.steam_bridge", "--socket",
+                             str(tmp_path / "runtime" / "bridge.sock"), "--", sys.executable,
+                             "-c", "import time; time.sleep(.2)"], env=env, capture_output=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+    assert stopped.exists()
