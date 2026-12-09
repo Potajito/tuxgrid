@@ -218,6 +218,7 @@ Item {
 
                 SimTabBar {
                     id: editorTabs
+                    objectName: "editorTabs"
                     Layout.fillWidth: true
                     Layout.preferredWidth: 0
                     SimTabButton { text: "General" }
@@ -236,9 +237,11 @@ Item {
 
                     // 1. General Tab
                     ScrollView {
+                        id: generalScroll
+                        contentWidth: availableWidth
                         clip: true
                         ColumnLayout {
-                            width: parent.width
+                            width: generalScroll.availableWidth
                             spacing: 16
 
                             // Profile Name
@@ -260,9 +263,12 @@ Item {
                                     font.pixelSize: 14
                                     leftPadding: 12
                                     rightPadding: 12
-                                    verticalAlignment: Text.AlignVCenter
+                                    topPadding: 0
+                                    bottomPadding: 0
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    selectByMouse: true
                                     color: "#f8fafc"
-                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
+                                    background: Rectangle { color: "#212433"; border.color: parent.activeFocus ? "#00b4d8" : "#373e54"; radius: 5 }
                                     onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(text, root.ctrl.currentProfileAppId, root.ctrl.currentProfileSteamExe, root.ctrl.currentProfileTimeout)
                                 }
                             }
@@ -279,6 +285,8 @@ Item {
                                     font.pixelSize: 14
                                 }
                                 TextField {
+                                    id: appIdField
+                                    objectName: "profileAppIdField"
                                     text: (root.ctrl && root.ctrl.currentProfileAppId) ? root.ctrl.currentProfileAppId : ""
                                     placeholderText: "e.g. 266410 for iRacing"
                                     Layout.fillWidth: true
@@ -286,9 +294,12 @@ Item {
                                     font.pixelSize: 14
                                     leftPadding: 12
                                     rightPadding: 12
-                                    verticalAlignment: Text.AlignVCenter
+                                    topPadding: 0
+                                    bottomPadding: 0
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    selectByMouse: true
                                     color: "#f8fafc"
-                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
+                                    background: Rectangle { color: "#212433"; border.color: appIdField.activeFocus ? "#00b4d8" : "#373e54"; radius: 5 }
                                     onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(root.ctrl.currentProfileName, text, root.ctrl.currentProfileSteamExe, root.ctrl.currentProfileTimeout)
                                 }
                             }
@@ -312,19 +323,24 @@ Item {
                                         text: (root.ctrl && root.ctrl.currentProfileSteamExe) ? root.ctrl.currentProfileSteamExe : ""
                                         placeholderText: "steam (or full path to Steam binary)"
                                         Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignVCenter
                                         implicitHeight: 36
                                         font.pixelSize: 14
                                         leftPadding: 12
                                         rightPadding: 12
-                                        verticalAlignment: Text.AlignVCenter
+                                        topPadding: 0
+                                        bottomPadding: 0
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        selectByMouse: true
                                         color: "#f8fafc"
-                                        background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
+                                        background: Rectangle { color: "#212433"; border.color: parent.activeFocus ? "#00b4d8" : "#373e54"; radius: 5 }
                                         onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, text, root.ctrl.currentProfileTimeout)
                                     }
                                     SimButton {
                                         text: "Browse…"
                                         variant: "secondary"
                                         implicitHeight: 36
+                                        Layout.alignment: Qt.AlignVCenter
                                         onClicked: {
                                             if (!root.ctrl) return
                                             var p = root.ctrl.browseFile("Select Steam Executable", "")
@@ -352,15 +368,20 @@ Item {
                                     TextField {
                                         text: (root.ctrl && root.ctrl.currentProfileTimeout !== undefined) ? String(root.ctrl.currentProfileTimeout) : "30"
                                         Layout.preferredWidth: 120
+                                        Layout.alignment: Qt.AlignVCenter
                                         implicitHeight: 36
                                         font.pixelSize: 14
                                         leftPadding: 12
                                         rightPadding: 12
-                                        verticalAlignment: Text.AlignVCenter
+                                        topPadding: 0
+                                        bottomPadding: 0
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        selectByMouse: true
                                         color: "#f8fafc"
-                                        background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
+                                        background: Rectangle { color: "#212433"; border.color: parent.activeFocus ? "#00b4d8" : "#373e54"; radius: 5 }
                                         onTextEdited: {
                                             if (!root.ctrl) return
+                                            if (text.endsWith(".")) return
                                             var val = parseFloat(text)
                                             if (!isNaN(val) && val > 0) {
                                                 root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, root.ctrl.currentProfileSteamExe, val)
@@ -372,6 +393,8 @@ Item {
                                         color: "#64748b"
                                         font.pixelSize: 13
                                         Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignVCenter
+                                        verticalAlignment: Text.AlignVCenter
                                         elide: Text.ElideRight
                                     }
                                 }
@@ -408,6 +431,335 @@ Item {
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     leftPadding: cleanUpOnExitCheck.indicator.width + 8
+                                }
+                            }
+
+                            // Inhibit Screensaver / Display Sleep
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Layout.topMargin: 4
+
+                                CheckBox {
+                                    id: inhibitScreensaverCheck
+                                    objectName: "inhibitScreensaverCheck"
+                                    text: "Prevent screen locking and display sleep while running"
+                                    checked: (root.ctrl && root.ctrl.currentProfileInhibitScreensaver !== undefined) ? root.ctrl.currentProfileInhibitScreensaver : true
+                                    font.bold: true
+                                    font.pixelSize: 14
+                                    contentItem: Text {
+                                        text: inhibitScreensaverCheck.text
+                                        font: inhibitScreensaverCheck.font
+                                        color: "#e2e8f0"
+                                        verticalAlignment: Text.AlignVCenter
+                                        leftPadding: inhibitScreensaverCheck.indicator.width + 8
+                                    }
+                                    onToggled: {
+                                        if (root.ctrl) root.ctrl.updateInhibitScreensaver(checked)
+                                    }
+                                }
+
+                                Text {
+                                    text: "Holds a desktop D-Bus idle/screensaver inhibition during active sessions so steering wheel, pedal, or controller input does not trigger screen lock or monitor sleep."
+                                    color: "#64748b"
+                                    font.pixelSize: 13
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    leftPadding: inhibitScreensaverCheck.indicator.width + 8
+                                }
+                            }
+
+                            // Subtle Non-Steam iRacing opt-in override when App ID != 266410
+                            ColumnLayout {
+                                id: tradingPaintsOverrideSection
+                                objectName: "tradingPaintsOverrideSection"
+                                Layout.fillWidth: true
+                                visible: root.ctrl ? !root.ctrl.isCurrentProfileIracing : false
+                                spacing: 4
+                                Layout.topMargin: 2
+
+                                CheckBox {
+                                    id: tpOverrideCheck
+                                    objectName: "tradingPaintsOverrideCheck"
+                                    text: "Non-Steam iRacing profile (show Trading Paints options)"
+                                    checked: root.ctrl ? root.ctrl.tradingPaintsOverrideDetection : false
+                                    font.pixelSize: 13
+                                    contentItem: Text {
+                                        text: tpOverrideCheck.text
+                                        font: tpOverrideCheck.font
+                                        color: "#94a3b8"
+                                        verticalAlignment: Text.AlignVCenter
+                                        leftPadding: tpOverrideCheck.indicator.width + 8
+                                    }
+                                    onToggled: {
+                                        if (root.ctrl) root.ctrl.setTradingPaintsOverrideDetection(checked)
+                                    }
+                                }
+                            }
+
+                            // iRacing / Trading Paints Configuration Card
+                            Rectangle {
+                                id: tradingPaintsCard
+                                objectName: "tradingPaintsCard"
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
+                                Layout.bottomMargin: 12
+                                visible: root.ctrl ? root.ctrl.tradingPaintsVisible : false
+                                color: "#181d2c"
+                                border.color: "#2e3346"
+                                border.width: 1
+                                radius: 6
+                                implicitHeight: tpCardCol.implicitHeight + 28
+
+                                ColumnLayout {
+                                    id: tpCardCol
+                                    anchors.top: parent.top
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.margins: 14
+                                    spacing: 10
+
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Text {
+                                            text: "iRacing / Trading Paints"
+                                            color: "#00b4d8"
+                                            font.bold: true
+                                            font.pixelSize: 15
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignVCenter
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+
+                                        Rectangle {
+                                            Layout.alignment: Qt.AlignVCenter
+                                            color: (root.ctrl && root.ctrl.isCurrentProfileIracing) ? "#0e3b43" : "#282d40"
+                                            border.color: (root.ctrl && root.ctrl.isCurrentProfileIracing) ? "#00b4d8" : "#3b425f"
+                                            border.width: 1
+                                            radius: 4
+                                            implicitWidth: tpBadgeText.implicitWidth + 12
+                                            implicitHeight: 22
+
+                                            Text {
+                                                id: tpBadgeText
+                                                anchors.centerIn: parent
+                                                text: (root.ctrl && root.ctrl.isCurrentProfileIracing) ? "AUTO-DETECTED" : "MANUAL OVERRIDE"
+                                                color: (root.ctrl && root.ctrl.isCurrentProfileIracing) ? "#38bdf8" : "#cbd5e1"
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                            }
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 4
+
+                                        CheckBox {
+                                            id: tpEnabledCheck
+                                            objectName: "tradingPaintsEnabledCheck"
+                                            text: "Enable Trading Paints automatic livery downloads"
+                                            checked: root.ctrl ? root.ctrl.tradingPaintsEnabled : false
+                                            font.bold: true
+                                            font.pixelSize: 14
+                                            contentItem: Text {
+                                                text: tpEnabledCheck.text
+                                                font: tpEnabledCheck.font
+                                                color: "#e2e8f0"
+                                                verticalAlignment: Text.AlignVCenter
+                                                leftPadding: tpEnabledCheck.indicator.width + 8
+                                            }
+                                            onToggled: {
+                                                if (root.ctrl) root.ctrl.setTradingPaintsEnabled(checked)
+                                            }
+                                        }
+
+                                        Text {
+                                            text: "Monitors the IRSDK shared-memory mirror in read-only mode, syncs session car, suit, and helmet liveries, and automatically triggers an in-sim texture reload (Ctrl+R remains available as fallback)."
+                                            color: "#94a3b8"
+                                            font.pixelSize: 13
+                                            wrapMode: Text.WordWrap
+                                            Layout.fillWidth: true
+                                            leftPadding: tpEnabledCheck.indicator.width + 8
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+                                        enabled: root.ctrl ? root.ctrl.tradingPaintsEnabled : false
+                                        opacity: enabled ? 1.0 : 0.55
+
+                                        CheckBox {
+                                            id: tpCleanUpCheck
+                                            objectName: "tradingPaintsCleanUpCheck"
+                                            text: "Clean up downloaded paints on session exit"
+                                            checked: root.ctrl ? root.ctrl.tradingPaintsCleanUpOnExit : true
+                                            font.pixelSize: 14
+                                            contentItem: Text {
+                                                text: tpCleanUpCheck.text
+                                                font: tpCleanUpCheck.font
+                                                color: "#e2e8f0"
+                                                verticalAlignment: Text.AlignVCenter
+                                                leftPadding: tpCleanUpCheck.indicator.width + 8
+                                            }
+                                            onToggled: {
+                                                if (root.ctrl) root.ctrl.setTradingPaintsCleanUpOnExit(checked)
+                                            }
+                                        }
+
+                                        CheckBox {
+                                            id: tpPreserveCheck
+                                            objectName: "tradingPaintsPreserveCheck"
+                                            text: "Preserve pre-existing local paints"
+                                            checked: root.ctrl ? root.ctrl.tradingPaintsPreserveExisting : true
+                                            font.pixelSize: 14
+                                            contentItem: Text {
+                                                text: tpPreserveCheck.text
+                                                font: tpPreserveCheck.font
+                                                color: "#e2e8f0"
+                                                verticalAlignment: Text.AlignVCenter
+                                                leftPadding: tpPreserveCheck.indicator.width + 8
+                                            }
+                                            onToggled: {
+                                                if (root.ctrl) root.ctrl.setTradingPaintsPreserveExisting(checked)
+                                            }
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 4
+
+                                            Text {
+                                                text: "Resolved Paint Directory:"
+                                                color: "#cbd5e1"
+                                                font.pixelSize: 13
+                                                font.bold: true
+                                            }
+
+                                            Text {
+                                                objectName: "tradingPaintsResolvedDirText"
+                                                text: (root.ctrl && root.ctrl.tradingPaintsResolvedPaintDir)
+                                                    ? root.ctrl.tradingPaintsResolvedPaintDir
+                                                    : "Not auto-detected (set Paint Dir Override below or install iRacing in Steam)"
+                                                color: (root.ctrl && root.ctrl.tradingPaintsResolvedPaintDir) ? "#38bdf8" : "#f59e0b"
+                                                font.family: "Monospace"
+                                                font.pixelSize: 12
+                                                wrapMode: Text.WrapAnywhere
+                                                Layout.fillWidth: true
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 10
+
+                                            Text {
+                                                text: "Paint Dir Override:"
+                                                color: "#cbd5e1"
+                                                font.pixelSize: 14
+                                                Layout.preferredWidth: 135
+                                                Layout.alignment: Qt.AlignVCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+
+                                            TextField {
+                                                id: tpPaintDirField
+                                                objectName: "tradingPaintsPaintDirField"
+                                                text: (root.ctrl && root.ctrl.tradingPaintsPaintDir) ? root.ctrl.tradingPaintsPaintDir : ""
+                                                placeholderText: "Auto-detected when empty"
+                                                placeholderTextColor: "#64748b"
+                                                Layout.fillWidth: true
+                                                Layout.alignment: Qt.AlignVCenter
+                                                implicitHeight: 36
+                                                font.pixelSize: 14
+                                                leftPadding: 12
+                                                rightPadding: 12
+                                                topPadding: 0
+                                                bottomPadding: 0
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                selectByMouse: true
+                                                color: "#f8fafc"
+                                                background: Rectangle {
+                                                    color: "#212433"
+                                                    border.color: tpPaintDirField.activeFocus ? "#00b4d8" : "#373e54"
+                                                    border.width: 1
+                                                    radius: 4
+                                                }
+                                                onTextEdited: if (root.ctrl) root.ctrl.setTradingPaintsPaintDir(text)
+                                            }
+
+                                            SimButton {
+                                                text: "Browse…"
+                                                variant: "secondary"
+                                                implicitHeight: 36
+                                                Layout.alignment: Qt.AlignVCenter
+                                                onClicked: if (root.ctrl) root.ctrl.browseTradingPaintsDir()
+                                            }
+
+                                            SimButton {
+                                                text: "Clear"
+                                                variant: "secondary"
+                                                implicitHeight: 36
+                                                Layout.alignment: Qt.AlignVCenter
+                                                visible: tpPaintDirField.text !== ""
+                                                onClicked: if (root.ctrl) root.ctrl.setTradingPaintsPaintDir("")
+                                            }
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 10
+
+                                            Text {
+                                                text: "IRSDK Mirror Path:"
+                                                color: "#cbd5e1"
+                                                font.pixelSize: 14
+                                                Layout.preferredWidth: 135
+                                                Layout.alignment: Qt.AlignVCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+
+                                            TextField {
+                                                id: tpShmPathField
+                                                objectName: "tradingPaintsShmPathField"
+                                                text: (root.ctrl && root.ctrl.tradingPaintsShmPath) ? root.ctrl.tradingPaintsShmPath : ""
+                                                placeholderText: (root.ctrl && root.ctrl.tradingPaintsDefaultShmPath)
+                                                    ? (root.ctrl.tradingPaintsDefaultShmPath + " (default)")
+                                                    : "/dev/shm/irsdk_mirror (default)"
+                                                placeholderTextColor: "#64748b"
+                                                Layout.fillWidth: true
+                                                Layout.alignment: Qt.AlignVCenter
+                                                implicitHeight: 36
+                                                font.pixelSize: 14
+                                                leftPadding: 12
+                                                rightPadding: 12
+                                                topPadding: 0
+                                                bottomPadding: 0
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                selectByMouse: true
+                                                color: "#f8fafc"
+                                                background: Rectangle {
+                                                    color: "#212433"
+                                                    border.color: tpShmPathField.activeFocus ? "#00b4d8" : "#373e54"
+                                                    border.width: 1
+                                                    radius: 4
+                                                }
+                                                onTextEdited: if (root.ctrl) root.ctrl.setTradingPaintsShmPath(text)
+                                            }
+
+                                            SimButton {
+                                                text: "Clear"
+                                                variant: "secondary"
+                                                implicitHeight: 36
+                                                Layout.alignment: Qt.AlignVCenter
+                                                visible: tpShmPathField.text !== ""
+                                                onClicked: if (root.ctrl) root.ctrl.setTradingPaintsShmPath("")
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

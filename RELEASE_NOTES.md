@@ -1,11 +1,6 @@
-- Renamed **Sim Launcher** to **TuxGrid Sim Launcher** (`tuxgrid`), with updated package/CLI commands (`tuxgrid`, `tuxgrid-bridge`), `TuxGrid-<version>-x86_64.AppImage` release assets, and `~/.config/tuxgrid` / `~/.local/share/tuxgrid` paths.
-- Steam-started sessions now clean up opted-in companion process groups even after a companion's launch wrapper exits early.
-- Improved contrast for environment variable value placeholders and the `Unset` checkbox label in the profile editor.
-
-### One-time upgrade steps for existing users
-
-This release makes a clean break from the previous `sim-launcher` paths and does not automatically modify or delete `~/.config/sim-launcher` or `~/.local/share/sim-launcher`:
-
-1. **Profiles (optional):** Copy any saved profiles you want to keep from `~/.config/sim-launcher/` to `~/.config/tuxgrid/` (`profiles/` and/or `steam-profile.json`).
-2. **Host bridge & Steam Launch Options:** Click **Install Bridge** in **Steam Setup** (or run `python3 tools/install_bridge.py` from source) to install `~/.local/share/tuxgrid/bridge`, then update each game's Steam **Launch Options** with the new bridge and socket path shown in **Steam Setup**.
-3. **AppImage updates (Gear Lever):** Download the first `TuxGrid-*-x86_64.AppImage` release manually and replace the old entry in Gear Lever so automatic updates track the new `TuxGrid` asset name and `Potajito/tuxgrid` repository.
+- Added built-in Trading Paints custom livery downloads for iRacing profiles on Linux/Proton, supporting both individual and team sessions (car, decal, number, spec map, suit, and helmet paints) without requiring `TPDownloader.exe` or login credentials, and automatically triggering in-sim texture reloads after downloads so paints appear without pressing `Ctrl+R` (`Ctrl+R` remains available as a manual fallback).
+- Added one-click Trading Paints opt-in in the **Setup Wizard** and **iRacing Template**, plus **Profiles** controls for auto-detected or custom paint directories, optional IRSDK telemetry mirror paths, non-Steam iRacing profiles, pre-existing paint preservation, and cleanup on session exit.
+- Added **Preflight** checks for paint folder writability, system TLS certificates, automatic texture reload readiness, and telemetry mirror readiness, along with live Trading Paints sync status and diagnostics in the **Session** view for both launcher-started and direct Steam launches.
+- Preserves existing local paint files by default and cleans up only launcher-downloaded paints on session change, exit, or cancellation.
+- Added an **iRacing Updater Helper** (accessible from **Session** for iRacing profiles and **Steam Setup**) that detects the iRacing Proton prefix and runtime, optionally stops hung `iRacingService` processes, temporarily switches `iRacingService` to manual start during updates to avoid the `dwCurrentState <3>` / error `1073` stall, and restores automatic service startup afterward.
+- Added automatic desktop screensaver, screen-lock, and display-sleep inhibition during active simulator sessions (enabled by default and configurable per profile in **Profiles** and **Session**) so steering wheels, pedals, and controllers do not trigger idle timeouts on Wayland or X11.

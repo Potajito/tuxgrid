@@ -17,8 +17,9 @@ from PySide6.QtCore import QObject, Signal, Slot
 
 from .profile import Step
 from .session import StepResult
-from .steam_profile import SteamProfile, validate_steam_profile
+from .steam_profile import SteamProfile, TradingPaintsConfig, validate_steam_profile
 from .steam_session import SteamSession
+from .trading_paints.service import TradingPaintsService, TradingPaintsStatus
 
 
 def default_socket_path() -> Path:
@@ -60,11 +61,16 @@ class ObservableSteamSession(SteamSession):
         on_state: Callable[[str], None] | None = None,
         on_step: Callable[[str, str, str], None] | None = None,
         on_diagnostic: Callable[[str], None] | None = None,
+        on_trading_paints_status: Callable[[TradingPaintsStatus], None] | None = None,
         terminate_timeout: float = 2.0,
         auto_cleanup: bool | None = None,
+        inhibit_screensaver: bool | None = None,
+        trading_paints_service_factory: Callable[..., TradingPaintsService] | None = None,
+        idle_inhibitor_factory: Callable[..., Any] | None = None,
     ) -> ObservableSteamSession:
         validate_steam_profile(profile)
         cleanup = profile.clean_up_on_exit if auto_cleanup is None else auto_cleanup
+        inhibit = profile.inhibit_screensaver if inhibit_screensaver is None else inhibit_screensaver
         session = cls(
             profile.name,
             profile.app_id,
@@ -78,7 +84,12 @@ class ObservableSteamSession(SteamSession):
             on_state=on_state,
             on_step=on_step,
             on_diagnostic=on_diagnostic,
+            on_trading_paints_status=on_trading_paints_status,
             auto_cleanup=cleanup,
+            inhibit_screensaver=inhibit,
+            trading_paints=profile.trading_paints,
+            trading_paints_service_factory=trading_paints_service_factory,
+            idle_inhibitor_factory=idle_inhibitor_factory,
         )
         return session
 
@@ -97,7 +108,12 @@ class ObservableSteamSession(SteamSession):
         on_state: Callable[[str], None] | None = None,
         on_step: Callable[[str, str, str], None] | None = None,
         on_diagnostic: Callable[[str], None] | None = None,
+        on_trading_paints_status: Callable[[TradingPaintsStatus], None] | None = None,
         auto_cleanup: bool = False,
+        inhibit_screensaver: bool = False,
+        trading_paints: TradingPaintsConfig | None = None,
+        trading_paints_service_factory: Callable[..., TradingPaintsService] | None = None,
+        idle_inhibitor_factory: Callable[..., Any] | None = None,
     ):
         super().__init__(
             name,
@@ -110,10 +126,15 @@ class ObservableSteamSession(SteamSession):
             ttl=ttl,
             terminate_timeout=terminate_timeout,
             auto_cleanup=auto_cleanup,
+            inhibit_screensaver=inhibit_screensaver,
+            trading_paints=trading_paints,
+            trading_paints_service_factory=trading_paints_service_factory,
+            idle_inhibitor_factory=idle_inhibitor_factory,
         )
         self._on_state = on_state
         self._on_step = on_step
         self._on_diagnostic = on_diagnostic
+        self._on_trading_paints_status_cb = on_trading_paints_status
         # Wrap diagnostics with our notification deque
         self.diagnostics = _ObservableDeque(maxlen=200, on_append=self._on_diagnostic)
 
@@ -125,6 +146,11 @@ class ObservableSteamSession(SteamSession):
     def _notify_step(self, name: str, status: str, detail: str) -> None:
         if self._on_step:
             self._on_step(name, status, detail)
+
+    def _on_trading_paints_status(self, status: TradingPaintsStatus) -> None:
+        super()._on_trading_paints_status(status)
+        if self._on_trading_paints_status_cb:
+            self._on_trading_paints_status_cb(status)
 
     async def _step(self, step: Step) -> None:
         self._notify_step(step.name, "running", "Step executing...")
@@ -166,6 +192,7 @@ class SessionRunner(QObject):
     stateChanged = Signal(str, str)         # state, description
     stepUpdated = Signal(str, str, str)     # step_name, status, detail
     diagnosticLogged = Signal(str)          # timestamped log message
+    tradingPaintsStatusChanged = Signal(str, str, int, int, int)  # state, message, downloaded, skipped, errors
     sessionFinished = Signal(str)           # final outcome
 
     def __init__(self, parent: QObject | None = None):
@@ -196,8 +223,19 @@ class SessionRunner(QObject):
     def _emit_step(self, name: str, status: str, detail: str) -> None:
         self.stepUpdated.emit(name, status, detail)
 
+    def _emit_trading_paints_status(self, status: TradingPaintsStatus) -> None:
+        self.tradingPaintsStatusChanged.emit(
+            status.state,
+            status.message,
+            status.downloaded_count,
+            status.skipped_count,
+            status.error_count,
+        )
+
     def launch(self, profile: SteamProfile, socket_path: str | os.PathLike[str] | None = None,
-               auto_cleanup: bool | None = None) -> None:
+               auto_cleanup: bool | None = None, *,
+               trading_paints_service_factory: Callable[..., TradingPaintsService] | None = None,
+               idle_inhibitor_factory: Callable[..., Any] | None = None) -> None:
         """Launch a Steam session in a dedicated background thread with its own asyncio loop."""
         if self._is_active:
             raise RuntimeError("A session is already running")
@@ -222,7 +260,11 @@ class SessionRunner(QObject):
                     on_state=self._emit_state,
                     on_step=self._emit_step,
                     on_diagnostic=self._emit_diagnostic,
+                    on_trading_paints_status=self._emit_trading_paints_status,
                     auto_cleanup=cleanup,
+                    inhibit_screensaver=profile.inhibit_screensaver,
+                    trading_paints_service_factory=trading_paints_service_factory,
+                    idle_inhibitor_factory=idle_inhibitor_factory,
                 )
 
                 self._emit_diagnostic(f"Using broker socket: {sock}")

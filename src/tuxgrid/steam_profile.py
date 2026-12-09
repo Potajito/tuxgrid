@@ -13,6 +13,22 @@ from .profile import (Command, Profile, Step, Wrapper, _object, _positive_number
 from .steam_bridge import validate_configuration
 
 
+VALID_RELOAD_TEXTURES_MODES: frozenset[str] = frozenset({"manual", "auto"})
+
+
+@dataclass(frozen=True)
+class TradingPaintsConfig:
+    """Per-profile configuration for native Trading Paints integration."""
+
+    enabled: bool = False
+    clean_up_on_exit: bool = True
+    preserve_existing_paints: bool = True
+    paint_dir: str | None = None
+    shm_path: str | None = None
+    reload_textures: str = "auto"
+    override_detection: bool = False
+
+
 @dataclass(frozen=True)
 class SteamProfile:
     name: str
@@ -24,10 +40,29 @@ class SteamProfile:
     steam_executable: str = "steam"
     request_timeout: float = 30.0
     clean_up_on_exit: bool = True
+    inhibit_screensaver: bool = True
+    trading_paints: TradingPaintsConfig = field(default_factory=TradingPaintsConfig)
 
     def bridge_configuration(self) -> dict[str, Any]:
         return validate_configuration({"environment": self.environment,
                                        "wrappers": [[w.executable, *w.args] for w in self.wrappers]})
+
+
+def validate_trading_paints_config(config: TradingPaintsConfig) -> None:
+    """Validate Trading Paints profile settings without probing the filesystem."""
+    if not isinstance(config, TradingPaintsConfig):
+        raise ValueError("trading_paints must be a TradingPaintsConfig")
+    for field_name in ("enabled", "clean_up_on_exit", "preserve_existing_paints", "override_detection"):
+        if type(getattr(config, field_name)) is not bool:
+            raise ValueError(f"trading_paints.{field_name} must be boolean")
+    for path_field in ("paint_dir", "shm_path"):
+        value = getattr(config, path_field)
+        if value is not None:
+            _string(value, f"trading_paints.{path_field}")
+            if not value.strip():
+                raise ValueError(f"trading_paints.{path_field} must not be whitespace-only")
+    if not isinstance(config.reload_textures, str) or config.reload_textures not in VALID_RELOAD_TEXTURES_MODES:
+        raise ValueError("trading_paints.reload_textures must be 'manual' or 'auto'")
 
 
 def validate_steam_profile(profile: SteamProfile) -> None:
@@ -39,19 +74,52 @@ def validate_steam_profile(profile: SteamProfile) -> None:
     _positive_number(profile.request_timeout, "request_timeout")
     if type(profile.clean_up_on_exit) is not bool:
         raise ValueError("clean_up_on_exit must be boolean")
+    if type(profile.inhibit_screensaver) is not bool:
+        raise ValueError("inhibit_screensaver must be boolean")
+    validate_trading_paints_config(profile.trading_paints)
     validate_profile(Profile(profile.name, Command("steam"), before=profile.before,
                              after=profile.after, wrappers=profile.wrappers))
     profile.bridge_configuration()
 
 
+def _read_trading_paints(value: Any) -> TradingPaintsConfig:
+    fields = {
+        "enabled",
+        "clean_up_on_exit",
+        "preserve_existing_paints",
+        "paint_dir",
+        "shm_path",
+        "reload_textures",
+        "override_detection",
+    }
+    data = dict(_object(value, fields, set(), "trading_paints"))
+    config = TradingPaintsConfig(**data)
+    validate_trading_paints_config(config)
+    return config
+
+
 def _read_steam_profile(value: Any) -> SteamProfile:
-    fields = {"name", "app_id", "environment", "wrappers", "before", "after", "steam_executable", "request_timeout", "clean_up_on_exit"}
+    fields = {
+        "name",
+        "app_id",
+        "environment",
+        "wrappers",
+        "before",
+        "after",
+        "steam_executable",
+        "request_timeout",
+        "clean_up_on_exit",
+        "inhibit_screensaver",
+        "trading_paints",
+    }
     data = dict(_object(value, fields, {"name", "app_id"}, "Steam profile"))
     # Reuse the version 1 direct profile reader for normalized steps/wrappers.
     common = _read_profile({"name": data["name"], "simulator": {"executable": "steam"},
                             "before": data.get("before", []), "after": data.get("after", []),
                             "wrappers": data.get("wrappers", [])})
     data.update(before=common.before, after=common.after, wrappers=common.wrappers)
+    if "trading_paints" in data:
+        data["trading_paints"] = _read_trading_paints(data["trading_paints"])
     profile = SteamProfile(**data)
     validate_steam_profile(profile)
     return profile

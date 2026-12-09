@@ -157,6 +157,9 @@ class SteamProfileRepository:
             after=tuple(source.after),
             steam_executable=source.steam_executable,
             request_timeout=source.request_timeout,
+            clean_up_on_exit=source.clean_up_on_exit,
+            inhibit_screensaver=source.inhibit_screensaver,
+            trading_paints=source.trading_paints,
         )
         new_id = self.save_profile(new_profile)
         return new_id, new_profile

@@ -2,7 +2,7 @@ import json
 import pytest
 
 from tuxgrid.profile import Wrapper, Command, Step, Readiness
-from tuxgrid.steam_profile import SteamProfile, SteamProfileStore
+from tuxgrid.steam_profile import SteamProfile, SteamProfileStore, TradingPaintsConfig
 from tuxgrid.profile_repo import SteamProfileRepository, sanitize_filename
 
 
@@ -72,3 +72,36 @@ def test_repository_save_and_update(tmp_path):
     reloaded = repo.load_profile(pid)
     assert reloaded.name == "Updated Name"
     assert len(reloaded.wrappers) == 1
+
+
+def test_repository_duplicate_preserves_trading_paints_and_cleanup(tmp_path):
+    repo = SteamProfileRepository(
+        profiles_dir=tmp_path / "profiles",
+        legacy_file=tmp_path / "steam-profile.json",
+    )
+    tp = TradingPaintsConfig(
+        enabled=True,
+        clean_up_on_exit=False,
+        preserve_existing_paints=False,
+        paint_dir="/custom/paint",
+        shm_path="/dev/shm/custom_irsdk",
+        reload_textures="auto",
+        override_detection=True,
+    )
+    orig = SteamProfile(
+        name="iRacing Main",
+        app_id="266410",
+        clean_up_on_exit=False,
+        inhibit_screensaver=False,
+        trading_paints=tp,
+    )
+    orig_id = repo.save_profile(orig)
+    dup_id, dup = repo.duplicate_profile(orig_id, "iRacing League")
+
+    assert dup.clean_up_on_exit is False
+    assert dup.inhibit_screensaver is False
+    assert dup.trading_paints == tp
+    reloaded_dup = repo.load_profile(dup_id)
+    assert reloaded_dup.clean_up_on_exit is False
+    assert reloaded_dup.inhibit_screensaver is False
+    assert reloaded_dup.trading_paints == tp

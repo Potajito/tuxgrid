@@ -146,6 +146,7 @@ Rectangle {
         // View Content Area
         StackLayout {
             id: mainStack
+            objectName: "mainStack"
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: 16
@@ -203,9 +204,10 @@ Rectangle {
 
     TemplateDialog {
         id: templateDialog
+        objectName: "templateDialog"
         onAccepted: {
             if (root.ctrl) {
-                root.ctrl.applyIracingTemplate(hostsPath, wrapperPath, profileName)
+                root.ctrl.applyIracingTemplate(hostsPath, wrapperPath, profileName, enableTradingPaints)
             }
         }
     }
@@ -221,9 +223,16 @@ Rectangle {
 
     ConfigWizardDialog {
         id: configWizardDialog
+        objectName: "configWizardDialog"
     }
 
     ManagedAppImageDialog { id: managedAppImageDialog }
+
+    IracingUpdaterDialog {
+        id: iracingUpdaterDialog
+        objectName: "iracingUpdaterDialog"
+        ctrl: root.ctrl
+    }
 
     KnownAppsDialog {
         id: knownAppsDialog

@@ -63,7 +63,7 @@ def test_style_guide_no_emojis_in_qml_or_ui_files():
     """Verify zero emojis exist anywhere in QML or Python UI files."""
     violations: list[str] = []
 
-    files_to_check = list(QML_DIR.glob("*.qml")) + list(SRC_DIR.glob("*.py"))
+    files_to_check = list(QML_DIR.glob("*.qml")) + list(SRC_DIR.rglob("*.py"))
     for file_path in files_to_check:
         content = file_path.read_text(encoding="utf-8", errors="ignore")
         for line_no, line in enumerate(content.splitlines(), start=1):

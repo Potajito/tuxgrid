@@ -252,6 +252,45 @@ Item {
                     }
                 }
             }
+
+            // iRacing Updater Helper Card
+            Rectangle {
+                Layout.fillWidth: true
+                color: "#161822"
+                border.color: "#282c3f"
+                border.width: 1
+                radius: 8
+                implicitHeight: iracingUpdaterCardLayout.implicitHeight + 28
+
+                ColumnLayout {
+                    id: iracingUpdaterCardLayout
+                    anchors.fill: parent
+                    anchors.margins: 14
+                    spacing: 10
+
+                    Text {
+                        text: "iRacing Updater Helper"
+                        color: "#f8fafc"
+                        font.bold: true
+                        font.pixelSize: 17
+                    }
+
+                    Text {
+                        text: "Fixes iRacing updates that stall on 'Stopping iRacingService' (dwCurrentState <3> / error 1073) under Proton by temporarily switching iRacingService to manual start and running iRacingUpdater.exe directly in your 266410 prefix."
+                        color: "#cbd5e1"
+                        font.pixelSize: 14
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    SimButton {
+                        objectName: "setupIracingUpdaterButton"
+                        text: "Open iRacing Updater Helper…"
+                        variant: "secondary"
+                        onClicked: iracingUpdaterDialog.openHelper()
+                    }
+                }
+            }
         }
     }
 }

@@ -18,6 +18,8 @@ tuxgrid-bridge = "tuxgrid.steam_bridge:main"
 
 [tool.setuptools.package-data]
 tuxgrid = ["qml/*.qml", "qml/*.svg"]
+"tuxgrid.trading_paints" = ["bin/tuxgrid-irsdk-reload.exe", "native/tuxgrid_irsdk_reload.c"]
+"tuxgrid.trading_paints.irsdk" = ["License.txt"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

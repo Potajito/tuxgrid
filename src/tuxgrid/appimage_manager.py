@@ -25,6 +25,8 @@ import urllib.request
 import fcntl
 from typing import Any, Callable
 
+from .http_tls import DEFAULT_CA_LOCATIONS, create_ssl_context
+
 
 GITHUB_API = "https://api.github.com"
 USER_AGENT = "tuxgrid"
@@ -39,14 +41,7 @@ _ALLOWED_ASSET_HOSTS = {
 _REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 # The AppImage bundles its own OpenSSL, whose compiled-in trust directory may
 # not exist on the host. Load the usual system trust locations explicitly.
-_CA_LOCATIONS = (
-    "/etc/ssl/certs/ca-certificates.crt",  # Debian, Ubuntu
-    "/etc/pki/tls/certs/ca-bundle.crt",  # Fedora, RHEL, Arch
-    "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",  # Fedora, RHEL
-    "/etc/ssl/cert.pem",  # Fedora, openSUSE
-    "/etc/ssl/certs",
-    "/etc/pki/tls/certs",
-)
+_CA_LOCATIONS = DEFAULT_CA_LOCATIONS
 _ARCH_ALIASES = {
     "x86_64": {"x86_64", "amd64"},
     "aarch64": {"aarch64", "arm64"},
@@ -118,22 +113,8 @@ def _default_managed_dir() -> Path:
 
 
 def _ssl_context() -> ssl.SSLContext:
-    """A client TLS context that also trusts the system CA bundle explicitly.
-
-    ``create_default_context`` alone relies on the OpenSSL default paths, which
-    inside the AppImage point at a directory that does not exist on most
-    distributions. ``SSL_CERT_FILE`` and ``SSL_CERT_DIR`` keep precedence.
-    """
-    context = ssl.create_default_context()
-    for location in _CA_LOCATIONS:
-        try:
-            if os.path.isdir(location):
-                context.load_verify_locations(capath=location)
-            elif os.path.isfile(location):
-                context.load_verify_locations(cafile=location)
-        except (OSError, ssl.SSLError):
-            continue
-    return context
+    """A client TLS context that also trusts the system CA bundle explicitly."""
+    return create_ssl_context(_CA_LOCATIONS)
 
 
 def _open(request: urllib.request.Request, handler: type[urllib.request.HTTPRedirectHandler]):

@@ -139,7 +139,8 @@ Item {
                                     var beforeLen = (root.ctrl && root.ctrl.currentProfileBefore) ? root.ctrl.currentProfileBefore.length : 0
                                     var afterLen = (root.ctrl && root.ctrl.currentProfileAfter) ? root.ctrl.currentProfileAfter.length : 0
                                     var wrapLen = (root.ctrl && root.ctrl.currentProfileWrappers) ? root.ctrl.currentProfileWrappers.length : 0
-                                    return (beforeLen + afterLen) + " companion(s) • " + wrapLen + " wrapper(s)"
+                                    var tpSuffix = (root.ctrl && root.ctrl.tradingPaintsEnabled && root.ctrl.tradingPaintsVisible) ? " • Trading Paints" : ""
+                                    return (beforeLen + afterLen) + " companion(s) • " + wrapLen + " wrapper(s)" + tpSuffix
                                 }
                                 color: "#64748b"
                                 font.pixelSize: 14
@@ -202,9 +203,11 @@ Item {
                         }
                     }
 
-                    // Auto-cleanup toggle option
-                    RowLayout {
+                    // Auto-cleanup & screensaver inhibition toggles
+                    ColumnLayout {
                         Layout.fillWidth: true
+                        spacing: 6
+
                         CheckBox {
                             id: sessionAutoCleanCheck
                             text: "Clean up companions when simulator ends"
@@ -221,6 +224,24 @@ Item {
                                 if (root.ctrl) root.ctrl.updateCleanUpOnExit(checked)
                             }
                         }
+
+                        CheckBox {
+                            id: sessionInhibitScreensaverCheck
+                            objectName: "sessionInhibitScreensaverCheck"
+                            text: "Prevent screen locking and display sleep while running"
+                            checked: (root.ctrl && root.ctrl.currentProfileInhibitScreensaver !== undefined) ? root.ctrl.currentProfileInhibitScreensaver : true
+                            font.pixelSize: 13
+                            contentItem: Text {
+                                text: sessionInhibitScreensaverCheck.text
+                                font: sessionInhibitScreensaverCheck.font
+                                color: "#cbd5e1"
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: sessionInhibitScreensaverCheck.indicator.width + 6
+                            }
+                            onToggled: {
+                                if (root.ctrl) root.ctrl.updateInhibitScreensaver(checked)
+                            }
+                        }
                     }
 
                     // Action Buttons Row
@@ -233,11 +254,23 @@ Item {
                             text: "Launch Simulator"
                             variant: "primary"
                             visible: root.ctrl ? !root.ctrl.sessionActive : true
-                            enabled: root.ctrl ? !root.ctrl.sessionActive : false
+                            enabled: root.ctrl ? (!root.ctrl.sessionActive && !root.ctrl.iracingUpdaterRunning) : false
                             font.pixelSize: 16
                             implicitHeight: 44
                             Layout.fillWidth: true
                             onClicked: if (root.ctrl) root.ctrl.launchSession()
+                        }
+
+                        SimButton {
+                            objectName: "iracingUpdaterButton"
+                            text: root.ctrl && root.ctrl.iracingUpdaterRunning ? "Updating iRacing…" : "iRacing Updater…"
+                            variant: "outline"
+                            visible: root.ctrl ? (!root.ctrl.sessionActive && root.ctrl.isCurrentProfileIracing) : false
+                            enabled: root.ctrl ? !root.ctrl.sessionActive : false
+                            font.pixelSize: 14
+                            implicitHeight: 44
+                            Layout.preferredWidth: 185
+                            onClicked: iracingUpdaterDialog.openHelper()
                         }
 
                         SimButton {
@@ -346,6 +379,7 @@ Item {
 
             // Step Progress Card
             Rectangle {
+                objectName: "stepPipelineCard"
                 Layout.fillWidth: true
                 color: "#161822"
                 border.color: "#282c3f"
@@ -389,6 +423,7 @@ Item {
                                         width: 8
                                         height: 8
                                         radius: 4
+                                        Layout.alignment: Qt.AlignVCenter
                                         color: (modelData.status === "success" || modelData.status === "ready") ? "#10b981" :
                                                modelData.status === "running" ? "#00b4d8" :
                                                modelData.status === "failed" ? "#ef4444" :
@@ -401,11 +436,15 @@ Item {
                                         font.bold: true
                                         font.pixelSize: 14
                                         Layout.preferredWidth: 160
+                                        Layout.alignment: Qt.AlignVCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
                                     }
 
                                     Rectangle {
                                         color: "#282d3f"
                                         radius: 3
+                                        Layout.alignment: Qt.AlignVCenter
                                         implicitWidth: statusPill.implicitWidth + 10
                                         implicitHeight: 22
                                         Text {
@@ -423,10 +462,13 @@ Item {
 
                                     Text {
                                         text: modelData.detail || ""
-                                        color: "#94a3b8"
+                                        color: modelData.status === "failed" ? "#fca5a5" :
+                                               (modelData.status === "ready" || modelData.status === "success") ? "#cbd5e1" : "#94a3b8"
                                         font.pixelSize: 13
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
+                                        Layout.alignment: Qt.AlignVCenter
+                                        verticalAlignment: Text.AlignVCenter
                                     }
                                 }
                             }
@@ -489,7 +531,8 @@ Item {
                                 text: modelData
                                 color: modelData.indexOf("error") !== -1 || modelData.indexOf("failed") !== -1 ? "#f87171" :
                                        modelData.indexOf("warning") !== -1 ? "#fbbf24" :
-                                       modelData.indexOf("accepted") !== -1 || modelData.indexOf("finished with outcome: finished") !== -1 ? "#34d399" : "#cbd5e1"
+                                       modelData.indexOf("accepted") !== -1 || modelData.indexOf("finished with outcome: finished") !== -1 || modelData.indexOf("SYNCED ") !== -1 || modelData.indexOf("CLEANED UP") !== -1 ? "#34d399" :
+                                       modelData.indexOf("Trading Paints") !== -1 ? "#38bdf8" : "#cbd5e1"
                                 font.family: "Monospace"
                                 font.pixelSize: 13
                                 wrapMode: Text.WordWrap

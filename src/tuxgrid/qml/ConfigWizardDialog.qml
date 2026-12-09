@@ -30,6 +30,7 @@ Dialog {
     property var wizardWrappers: []
     property var wizardEnv: []
     property string profileName: ""
+    property bool enableTradingPaints: false
 
     // Helper for auto-derived companion name
     property string lastAutoCompanionName: ""
@@ -70,6 +71,7 @@ Dialog {
         wizardWrappers = []
         wizardEnv = []
         profileName = ""
+        enableTradingPaints = false
         lastAutoCompanionName = ""
         adopting = false
         appImageNote = ""
@@ -362,6 +364,57 @@ Dialog {
                     color: "#f8fafc"
                     background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                     onTextEdited: root.selectedGameName = text.trim()
+                }
+            }
+
+            // One-click Trading Paints opt-in when iRacing (266410) is selected
+            Rectangle {
+                id: wizardTradingPaintsBox
+                objectName: "wizardTradingPaintsBox"
+                visible: root.selectedAppId.trim() === "266410"
+                Layout.fillWidth: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 4
+                color: "#182234"
+                border.color: "#2563eb"
+                border.width: 1
+                radius: 6
+                implicitHeight: wizTpCol.implicitHeight + 18
+
+                ColumnLayout {
+                    id: wizTpCol
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 9
+                    spacing: 4
+
+                    CheckBox {
+                        id: wizTradingPaintsCheck
+                        objectName: "wizardTradingPaintsCheck"
+                        text: "Enable Trading Paints automatic livery downloads (iRacing)"
+                        checked: root.enableTradingPaints
+                        font.bold: true
+                        font.pixelSize: 14
+                        contentItem: Text {
+                            text: wizTradingPaintsCheck.text
+                            font: wizTradingPaintsCheck.font
+                            color: "#e2e8f0"
+                            verticalAlignment: Text.AlignVCenter
+                            leftPadding: wizTradingPaintsCheck.indicator.width + 8
+                        }
+                        onToggled: root.enableTradingPaints = checked
+                    }
+
+                    Text {
+                        text: "Auto-resolves the iRacing paint folder, cleans up downloaded paints on exit, and preserves pre-existing local paints."
+                        color: "#94a3b8"
+                        font.pixelSize: 12
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                        leftPadding: wizTradingPaintsCheck.indicator.width + 8
+                    }
                 }
             }
         }
@@ -1322,6 +1375,19 @@ Dialog {
                             Text { text: (root.selectedGameName || "Custom") + " (App ID: " + (root.selectedAppId || "none") + ")"; color: "#f8fafc" }
                         }
 
+                        // Trading Paints info (iRacing)
+                        RowLayout {
+                            visible: root.selectedAppId.trim() === "266410"
+                            spacing: 8
+                            Text { text: "Trading Paints:"; color: "#00b4d8"; font.bold: true }
+                            Text {
+                                text: root.enableTradingPaints
+                                    ? "Enabled (auto-detect paint directory, clean up on exit)"
+                                    : "Disabled"
+                                color: root.enableTradingPaints ? "#34d399" : "#94a3b8"
+                            }
+                        }
+
                         // Companions info
                         ColumnLayout {
                             spacing: 4
@@ -1433,7 +1499,16 @@ Dialog {
                             environment: root.wizardEnv,
                             wrappers: root.wizardWrappers,
                             before: beforeList,
-                            after: afterList
+                            after: afterList,
+                            trading_paints: {
+                                enabled: root.selectedAppId.trim() === "266410" && root.enableTradingPaints,
+                                clean_up_on_exit: true,
+                                preserve_existing_paints: true,
+                                paint_dir: null,
+                                shm_path: null,
+                                reload_textures: "auto",
+                                override_detection: false
+                            }
                         }
 
                         if (typeof controller !== "undefined" && controller) {

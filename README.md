@@ -10,7 +10,9 @@ TuxGrid Sim Launcher gets your simulator and the other apps you use for a sessio
 - Configure wrappers and environment variables for the simulator. You can set a variable to an empty value or explicitly unset it.
 - Run preflight checks for things like Steam, executables, paths and the bridge before launching.
 - Follow session progress and diagnostics, cancel startup, and choose which companion apps started by the launcher should be stopped during cleanup. Already-running apps are left alone.
+- Automatically inhibit desktop screensavers, screen locking, and display sleep while a simulator session is active (configurable per profile), preventing idle timeouts during wheel, pedal, or controller sessions on Wayland and X11.
 - Use the iRacing template as a starting point for a setup with a hosts file and an irFFB Proton wrapper. Review the suggested settings and paths for your own system.
+- Optionally sync Trading Paints custom liveries (car, decal, number, spec map, suit, and helmet paints) during iRacing sessions on Linux/Proton while preserving existing local paints.
 
 ## Getting started
 
@@ -50,6 +52,17 @@ For example, to run GameMode around a `taskset` CPU affinity wrapper, configure:
 The resulting chain is `gamemoderun taskset -c 0-3 <Steam game command>`. Change the order when your tools require a different nesting. Check each tool's own instructions: it must accept the next command as arguments, and its options and paths need to suit your machine. Arguments are split into a list; they are not run through a shell, so shell expansion, pipes and redirects do not happen automatically. Use the **Environment** tab for environment variables rather than adding `NAME=value` as a wrapper.
 
 You can leave the wrappers list empty if you do not need any. The iRacing template provides a more involved example using `bwrap` and irFFB; select your own paths and review it before launching.
+
+## Trading Paints (iRacing)
+
+TuxGrid Sim Launcher includes built-in Trading Paints livery downloads for iRacing on Linux/Proton, without needing `TPDownloader.exe` or a Trading Paints login:
+
+- **Where to enable it:** Open **Profiles** and select a profile with Steam App ID `266410` (iRacing) to reveal the **iRacing / Trading Paints** card, or enable **Non-Steam iRacing profile (show Trading Paints options)** for custom Wine/Proton setups. You can also opt in with one click in the **Setup Wizard** or the **iRacing Template**.
+- **Telemetry mirror requirement:** An external IRSDK shared-memory bridge (such as `winehub` or `wine2linux`) must publish `/dev/shm/irsdk_mirror` while iRacing runs. TuxGrid Sim Launcher opens the mirror strictly read-only and never starts a duplicate bridge alongside your existing setup. You can set a custom **IRSDK Mirror Path** in the profile editor if needed.
+- **Paint directory detection:** When **Paint Dir Override** is left empty, TuxGrid Sim Launcher resolves iRacing's `paint` folder from your profile's `STEAM_COMPAT_DATA_PATH` or `WINEPREFIX`, or falls back to your discovered Steam library (`compatdata/266410/pfx/drive_c/users/steamuser/Documents/iRacing/paint`).
+- **Safe defaults:** **Preserve pre-existing local paints** (on by default) leaves user-placed `.tga`/`.mip` files untouched, and **Clean up downloaded paints on session exit** (on by default) removes only files downloaded by TuxGrid Sim Launcher when switching sessions or exiting.
+- **Preflight & live status:** **Preflight** checks paint folder writability, TLS certificate availability, and `/dev/shm/irsdk_mirror` status before launch. During a session—whether started from the UI or directly from Steam via the host bridge—the **Session** view pipeline and diagnostics show live Trading Paints sync status.
+- **Automatic in-sim texture reload:** After each paint download batch completes (and when iRacing reports `OkToReloadTextures`), TuxGrid Sim Launcher automatically signals iRacing via `IRSDK_BROADCASTMSG` (`ReloadTextures`) inside the active Proton prefix so paints appear without pressing `Ctrl+R` (`Ctrl+R` remains available as a manual fallback).
 
 ## Updating the AppImage
 

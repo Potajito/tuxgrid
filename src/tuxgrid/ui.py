@@ -6,7 +6,7 @@ and real-time session orchestration without blocking the Qt event loop.
 """
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import json
 import logging
 import os
@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -33,13 +34,22 @@ from . import __version__
 from .bridge_install import install as install_bridge_from_source
 from .bridge_install import install_bundled as install_bundled_bridge
 from .desktop_entry import discover_desktop_entries, parse_desktop_entry
+from .iracing_updater import (IracingUpdaterInspection, IracingUpdaterResult,
+                              inspect_iracing_updater, run_iracing_updater,
+                              stop_iracing_service_processes)
 from .preflight import PreflightReport, run_preflight
 from .profile import Command, Readiness, Step, Wrapper
 from .profile_repo import SteamProfileRepository
 from .session_runner import SessionRunner, default_socket_path
 from .steam_discovery import SteamGame, discover_steam_games
-from .steam_profile import SteamProfile, SteamProfileStore, _read_steam_profile, validate_steam_profile
+from .steam_profile import (SteamProfile, SteamProfileStore, TradingPaintsConfig,
+                            _read_steam_profile, _read_trading_paints,
+                            validate_steam_profile, validate_trading_paints_config)
+from .steam_session import TRADING_PAINTS_STEP_NAME, format_trading_paints_status
 from .steam_setup import prepare_steam_setup, preview_steam_setup
+from .trading_paints.iracing import (IRACING_STEAM_APP_ID, default_shm_path,
+                                     is_iracing_app_id, resolve_profile_paint_dir)
+from .trading_paints.service import TradingPaintsStatus
 
 
 class _BridgeInstallSignals(QObject):
@@ -82,6 +92,42 @@ class _AppImageTask(QRunnable):
     def run(self):
         try:
             self.signals.finished.emit(self.operation(), "")
+        except Exception as exc:
+            self.signals.finished.emit(None, str(exc))
+
+
+class _IracingUpdaterSignals(QObject):
+    logged = Signal(str)
+    finished = Signal(object, str)
+
+
+class _IracingUpdaterTask(QRunnable):
+    def __init__(
+        self,
+        inspection: IracingUpdaterInspection,
+        *,
+        autoinstall: bool,
+        switch_service_to_manual: bool,
+        cancel_event: threading.Event,
+    ):
+        super().__init__()
+        self.inspection = inspection
+        self.autoinstall = autoinstall
+        self.switch_service_to_manual = switch_service_to_manual
+        self.cancel_event = cancel_event
+        self.signals = _IracingUpdaterSignals()
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            result = run_iracing_updater(
+                self.inspection,
+                autoinstall=self.autoinstall,
+                switch_service_to_manual=self.switch_service_to_manual,
+                on_log=self.signals.logged.emit,
+                cancel_event=self.cancel_event,
+            )
+            self.signals.finished.emit(result, "")
         except Exception as exc:
             self.signals.finished.emit(None, str(exc))
 
@@ -297,9 +343,13 @@ class MainWindow(QMainWindow):
     setupPathsChanged = Signal()
     steamGamesChanged = Signal()
     bridgeInstallationChanged = Signal()
+    tradingPaintsChanged = Signal()
     managedAppImageFinished = Signal(str, str, bool, str, bool)
     # source path, managed path, ok, message, needs an update source from the user
     appImageAdopted = Signal(str, str, bool, str, bool)
+    iracingUpdaterChanged = Signal()
+    iracingUpdaterLogsChanged = Signal()
+    iracingUpdaterFinished = Signal(bool, str)
 
     def __init__(self, store: SteamProfileStore | None = None,
                  repo: SteamProfileRepository | None = None):
@@ -314,6 +364,8 @@ class MainWindow(QMainWindow):
         self._current_profile_id = "default"
         self._current_profile = SteamProfile("", "")
         self._clean_up_on_exit = True
+        self._inhibit_screensaver = True
+        self._trading_paints = TradingPaintsConfig()
         self._steam_games: list[SteamGame] = []
 
         # Session runner
@@ -321,6 +373,7 @@ class MainWindow(QMainWindow):
         self._runner.stateChanged.connect(self._on_session_state_changed)
         self._runner.stepUpdated.connect(self._on_session_step_updated)
         self._runner.diagnosticLogged.connect(self._on_session_diagnostic_logged)
+        self._runner.tradingPaintsStatusChanged.connect(self._on_trading_paints_status_changed)
         self._runner.sessionFinished.connect(self._on_session_finished)
 
         self._session_steps: list[dict[str, str]] = []
@@ -336,6 +389,10 @@ class MainWindow(QMainWindow):
         self._bridge_install_task: _BridgeInstallTask | None = None
         self._appimage_task = None
         self._appimage_candidate = None
+        self._iracing_updater_running = False
+        self._iracing_updater_logs: list[str] = []
+        self._iracing_updater_task: _IracingUpdaterTask | None = None
+        self._iracing_updater_cancel_event: threading.Event | None = None
 
         # Compatibility helper widgets (for existing tests and headless headless queries)
         self.version = __version__
@@ -460,12 +517,24 @@ class MainWindow(QMainWindow):
         self.profilesListChanged.emit()
         self.currentProfileIndexChanged.emit()
 
+    def _replace_current_profile(self, **changes: Any) -> None:
+        self._current_profile = replace(
+            self._current_profile,
+            clean_up_on_exit=self._clean_up_on_exit,
+            inhibit_screensaver=self._inhibit_screensaver,
+            trading_paints=self._trading_paints,
+            **changes,
+        )
+
     def load_profile(self, profile: SteamProfile) -> None:
         """Load a profile into compatibility widgets and QtQuick models."""
         self._loading = True
         try:
             self._current_profile = profile
             self._clean_up_on_exit = getattr(profile, "clean_up_on_exit", True)
+            self._inhibit_screensaver = getattr(profile, "inhibit_screensaver", True)
+            tp = getattr(profile, "trading_paints", None)
+            self._trading_paints = tp if isinstance(tp, TradingPaintsConfig) else TradingPaintsConfig()
             self.name.setText(profile.name)
             self.app_id.setText(profile.app_id)
             self.steam_executable.setText(profile.steam_executable)
@@ -478,6 +547,7 @@ class MainWindow(QMainWindow):
         self._dirty = False
         self.isDirtyChanged.emit(False)
         self.currentProfileChanged.emit()
+        self.tradingPaintsChanged.emit()
         self.setupPathsChanged.emit()
 
     def profile_from_fields(self) -> SteamProfile:
@@ -489,6 +559,8 @@ class MainWindow(QMainWindow):
             steam_executable=self.steam_executable.text(),
             request_timeout=float(self.request_timeout.text()),
             clean_up_on_exit=self._clean_up_on_exit,
+            inhibit_screensaver=self._inhibit_screensaver,
+            trading_paints=asdict(self._trading_paints),
         )
         return _read_steam_profile(data)
 
@@ -545,7 +617,9 @@ class MainWindow(QMainWindow):
         self.refresh_profiles()
         return True
 
-    def apply_iracing_template(self, hosts_path: str, wrapper_path: str) -> None:
+    def apply_iracing_template(
+        self, hosts_path: str, wrapper_path: str, *, enable_trading_paints: bool = False
+    ) -> None:
         """Apply the reference iRacing environment and wrapper chain."""
         if not hosts_path or not wrapper_path:
             raise ValueError("Select both the hosts file and irFFB wrapper")
@@ -555,6 +629,7 @@ class MainWindow(QMainWindow):
              "WINEDEBUG": "+timestamp,fixme-all", "LD_PRELOAD": ""},
             (Wrapper("bwrap", ("--dev-bind", "/", "/", "--ro-bind", hosts_path,
                                "/etc/hosts", "--")), Wrapper(wrapper_path)),
+            trading_paints=TradingPaintsConfig(enabled=bool(enable_trading_paints)),
         )
         self.load_profile(profile)
         self._dirty = True
@@ -615,6 +690,66 @@ class MainWindow(QMainWindow):
     @Property(bool, notify=currentProfileChanged)
     def currentProfileCleanUpOnExit(self) -> bool:
         return self._clean_up_on_exit
+
+    @Property(bool, notify=currentProfileChanged)
+    def currentProfileInhibitScreensaver(self) -> bool:
+        return self._inhibit_screensaver
+
+    @Property(str, constant=True)
+    def iracingAppId(self) -> str:
+        return IRACING_STEAM_APP_ID
+
+    @Property(str, constant=True)
+    def tradingPaintsDefaultShmPath(self) -> str:
+        return str(default_shm_path())
+
+    @Property(bool, notify=tradingPaintsChanged)
+    def isCurrentProfileIracing(self) -> bool:
+        return is_iracing_app_id(self.app_id.text())
+
+    @Property(bool, notify=tradingPaintsChanged)
+    def tradingPaintsVisible(self) -> bool:
+        return is_iracing_app_id(self.app_id.text()) or self._trading_paints.override_detection
+
+    @Property(bool, notify=tradingPaintsChanged)
+    def tradingPaintsEnabled(self) -> bool:
+        return self._trading_paints.enabled
+
+    @Property(bool, notify=tradingPaintsChanged)
+    def tradingPaintsCleanUpOnExit(self) -> bool:
+        return self._trading_paints.clean_up_on_exit
+
+    @Property(bool, notify=tradingPaintsChanged)
+    def tradingPaintsPreserveExisting(self) -> bool:
+        return self._trading_paints.preserve_existing_paints
+
+    @Property(str, notify=tradingPaintsChanged)
+    def tradingPaintsPaintDir(self) -> str:
+        return self._trading_paints.paint_dir or ""
+
+    @Property(str, notify=tradingPaintsChanged)
+    def tradingPaintsShmPath(self) -> str:
+        return self._trading_paints.shm_path or ""
+
+    @Property(bool, notify=tradingPaintsChanged)
+    def tradingPaintsOverrideDetection(self) -> bool:
+        return self._trading_paints.override_detection
+
+    def _resolve_paint_dir_preview(self) -> str:
+        probe = {
+            "app_id": self.app_id.text().strip(),
+            "environment": self._current_profile.environment,
+            "trading_paints": self._trading_paints,
+        }
+        try:
+            resolved = resolve_profile_paint_dir(probe, steam_games=self._steam_games)
+        except ValueError:
+            return ""
+        return str(resolved) if resolved is not None else ""
+
+    @Property(str, notify=tradingPaintsChanged)
+    def tradingPaintsResolvedPaintDir(self) -> str:
+        return self._resolve_paint_dir_preview()
 
     @Property("QVariantList", notify=currentProfileChanged)
     def currentProfileWrappers(self) -> list[dict[str, Any]]:
@@ -758,6 +893,14 @@ class MainWindow(QMainWindow):
     def bridgeInstallStatus(self) -> str:
         return self._bridge_install_status
 
+    @Property(bool, notify=iracingUpdaterChanged)
+    def iracingUpdaterRunning(self) -> bool:
+        return self._iracing_updater_running
+
+    @Property("QStringList", notify=iracingUpdaterLogsChanged)
+    def iracingUpdaterLogs(self) -> list[str]:
+        return list(self._iracing_updater_logs)
+
     @Property(str, notify=setupPathsChanged)
     def socketPath(self) -> str:
         return self._socket_path
@@ -824,11 +967,22 @@ class MainWindow(QMainWindow):
             self.refresh_profiles()
 
     @Slot(str, str, str)
-    def applyIracingTemplate(self, hosts_path: str, wrapper_path: str, name: str = "iRacing") -> None:
+    @Slot(str, str, str, bool)
+    def applyIracingTemplate(
+        self,
+        hosts_path: str,
+        wrapper_path: str,
+        name: str = "iRacing",
+        enable_trading_paints: bool = False,
+    ) -> None:
         try:
-            self.apply_iracing_template(hosts_path, wrapper_path)
+            self.apply_iracing_template(
+                hosts_path, wrapper_path, enable_trading_paints=enable_trading_paints
+            )
             if name:
                 self.name.setText(name)
+                self._replace_current_profile(name=name)
+                self.currentProfileChanged.emit()
         except Exception as exc:
             self._status_text = f"Template error: {exc}"
             self.statusMessageChanged.emit(self._status_text)
@@ -844,6 +998,8 @@ class MainWindow(QMainWindow):
         except Exception:
             pass
         self._mark_dirty()
+        self.currentProfileChanged.emit()
+        self.tradingPaintsChanged.emit()
         self.setupPathsChanged.emit()
 
     @Slot(bool)
@@ -856,28 +1012,83 @@ class MainWindow(QMainWindow):
         self._mark_dirty()
         self.currentProfileChanged.emit()
 
+    @Slot(bool)
+    def updateInhibitScreensaver(self, enabled: bool) -> None:
+        self._inhibit_screensaver = bool(enabled)
+        try:
+            self._current_profile = self.profile_from_fields()
+        except Exception:
+            pass
+        self._mark_dirty()
+        self.currentProfileChanged.emit()
+
+    def _update_trading_paints(self, **changes: Any) -> None:
+        normalized = dict(changes)
+        for path_key in ("paint_dir", "shm_path"):
+            if path_key in normalized:
+                raw = normalized[path_key]
+                cleaned = raw.strip() if isinstance(raw, str) else raw
+                normalized[path_key] = cleaned or None
+        candidate = replace(self._trading_paints, **normalized)
+        try:
+            validate_trading_paints_config(candidate)
+        except ValueError as exc:
+            msg = f"Invalid Trading Paints setting: {exc}"
+            self.status.setText(msg)
+            self._status_text = msg
+            self.statusMessageChanged.emit(msg)
+            return
+        self._trading_paints = candidate
+        self._replace_current_profile()
+        self._mark_dirty()
+        self.tradingPaintsChanged.emit()
+        self.currentProfileChanged.emit()
+
+    @Slot(bool)
+    def setTradingPaintsEnabled(self, enabled: bool) -> None:
+        self._update_trading_paints(enabled=bool(enabled))
+
+    @Slot(bool)
+    def setTradingPaintsCleanUpOnExit(self, enabled: bool) -> None:
+        self._update_trading_paints(clean_up_on_exit=bool(enabled))
+
+    @Slot(bool)
+    def setTradingPaintsPreserveExisting(self, enabled: bool) -> None:
+        self._update_trading_paints(preserve_existing_paints=bool(enabled))
+
+    @Slot(str)
+    def setTradingPaintsPaintDir(self, path: str) -> None:
+        self._update_trading_paints(paint_dir=path)
+
+    @Slot(str)
+    def setTradingPaintsShmPath(self, path: str) -> None:
+        self._update_trading_paints(shm_path=path)
+
+    @Slot(bool)
+    def setTradingPaintsOverrideDetection(self, enabled: bool) -> None:
+        self._update_trading_paints(override_detection=bool(enabled))
+
+    @Slot(result=str)
+    def previewTradingPaintsDir(self) -> str:
+        return self._resolve_paint_dir_preview()
+
+    @Slot(result=str)
+    def browseTradingPaintsDir(self) -> str:
+        chosen = self.browseDirectory("Select iRacing Paint Directory")
+        if chosen:
+            self.setTradingPaintsPaintDir(chosen)
+        return chosen
+
     @Slot(str, "QVariantMap")
     def addCompanionStep(self, target: str, data: dict[str, Any]) -> None:
         step = self._dict_to_step(data)
         if target == "before":
             new_steps = self._current_profile.before + (step,)
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                self._current_profile.environment, self._current_profile.wrappers,
-                before=new_steps, after=self._current_profile.after,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
+            self._replace_current_profile(before=new_steps)
             self.editors["before"].setPlainText(json.dumps([asdict(s) for s in new_steps], indent=2))
         else:
             new_steps = self._current_profile.after + (step,)
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                self._current_profile.environment, self._current_profile.wrappers,
-                before=self._current_profile.before, after=new_steps,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
+            self._replace_current_profile(after=new_steps)
             self.editors["after"].setPlainText(json.dumps([asdict(s) for s in new_steps], indent=2))
         self._mark_dirty()
         self.currentProfileChanged.emit()
@@ -889,25 +1100,13 @@ class MainWindow(QMainWindow):
             steps = list(self._current_profile.before)
             if 0 <= index < len(steps):
                 steps[index] = step
-                self._current_profile = SteamProfile(
-                    self._current_profile.name, self._current_profile.app_id,
-                    self._current_profile.environment, self._current_profile.wrappers,
-                    before=tuple(steps), after=self._current_profile.after,
-                    steam_executable=self._current_profile.steam_executable,
-                    request_timeout=self._current_profile.request_timeout,
-                )
+                self._replace_current_profile(before=tuple(steps))
                 self.editors["before"].setPlainText(json.dumps([asdict(s) for s in steps], indent=2))
         else:
             steps = list(self._current_profile.after)
             if 0 <= index < len(steps):
                 steps[index] = step
-                self._current_profile = SteamProfile(
-                    self._current_profile.name, self._current_profile.app_id,
-                    self._current_profile.environment, self._current_profile.wrappers,
-                    before=self._current_profile.before, after=tuple(steps),
-                    steam_executable=self._current_profile.steam_executable,
-                    request_timeout=self._current_profile.request_timeout,
-                )
+                self._replace_current_profile(after=tuple(steps))
                 self.editors["after"].setPlainText(json.dumps([asdict(s) for s in steps], indent=2))
         self._mark_dirty()
         self.currentProfileChanged.emit()
@@ -918,25 +1117,13 @@ class MainWindow(QMainWindow):
             steps = list(self._current_profile.before)
             if 0 <= index < len(steps):
                 steps.pop(index)
-                self._current_profile = SteamProfile(
-                    self._current_profile.name, self._current_profile.app_id,
-                    self._current_profile.environment, self._current_profile.wrappers,
-                    before=tuple(steps), after=self._current_profile.after,
-                    steam_executable=self._current_profile.steam_executable,
-                    request_timeout=self._current_profile.request_timeout,
-                )
+                self._replace_current_profile(before=tuple(steps))
                 self.editors["before"].setPlainText(json.dumps([asdict(s) for s in steps], indent=2))
         else:
             steps = list(self._current_profile.after)
             if 0 <= index < len(steps):
                 steps.pop(index)
-                self._current_profile = SteamProfile(
-                    self._current_profile.name, self._current_profile.app_id,
-                    self._current_profile.environment, self._current_profile.wrappers,
-                    before=self._current_profile.before, after=tuple(steps),
-                    steam_executable=self._current_profile.steam_executable,
-                    request_timeout=self._current_profile.request_timeout,
-                )
+                self._replace_current_profile(after=tuple(steps))
                 self.editors["after"].setPlainText(json.dumps([asdict(s) for s in steps], indent=2))
         self._mark_dirty()
         self.currentProfileChanged.emit()
@@ -964,13 +1151,7 @@ class MainWindow(QMainWindow):
             steps = list(self._current_profile.before)
             if 0 <= index < len(steps) and 0 <= target < len(steps):
                 steps[index], steps[target] = steps[target], steps[index]
-                self._current_profile = SteamProfile(
-                    self._current_profile.name, self._current_profile.app_id,
-                    self._current_profile.environment, self._current_profile.wrappers,
-                    before=tuple(steps), after=self._current_profile.after,
-                    steam_executable=self._current_profile.steam_executable,
-                    request_timeout=self._current_profile.request_timeout,
-                )
+                self._replace_current_profile(before=tuple(steps))
                 self.editors["before"].setPlainText(json.dumps([asdict(s) for s in steps], indent=2))
                 self._mark_dirty()
                 self.currentProfileChanged.emit()
@@ -978,13 +1159,7 @@ class MainWindow(QMainWindow):
             steps = list(self._current_profile.after)
             if 0 <= index < len(steps) and 0 <= target < len(steps):
                 steps[index], steps[target] = steps[target], steps[index]
-                self._current_profile = SteamProfile(
-                    self._current_profile.name, self._current_profile.app_id,
-                    self._current_profile.environment, self._current_profile.wrappers,
-                    before=self._current_profile.before, after=tuple(steps),
-                    steam_executable=self._current_profile.steam_executable,
-                    request_timeout=self._current_profile.request_timeout,
-                )
+                self._replace_current_profile(after=tuple(steps))
                 self.editors["after"].setPlainText(json.dumps([asdict(s) for s in steps], indent=2))
                 self._mark_dirty()
                 self.currentProfileChanged.emit()
@@ -1023,13 +1198,7 @@ class MainWindow(QMainWindow):
                 t_idx = target_global - n_before
                 after_list[idx], after_list[t_idx] = after_list[t_idx], after_list[idx]
 
-        self._current_profile = SteamProfile(
-            self._current_profile.name, self._current_profile.app_id,
-            self._current_profile.environment, self._current_profile.wrappers,
-            before=tuple(before_list), after=tuple(after_list),
-            steam_executable=self._current_profile.steam_executable,
-            request_timeout=self._current_profile.request_timeout,
-        )
+        self._replace_current_profile(before=tuple(before_list), after=tuple(after_list))
         self.editors["before"].setPlainText(json.dumps([asdict(s) for s in before_list], indent=2))
         self.editors["after"].setPlainText(json.dumps([asdict(s) for s in after_list], indent=2))
         self._mark_dirty()
@@ -1048,13 +1217,7 @@ class MainWindow(QMainWindow):
         else:
             return
 
-        self._current_profile = SteamProfile(
-            self._current_profile.name, self._current_profile.app_id,
-            self._current_profile.environment, self._current_profile.wrappers,
-            before=tuple(before_list), after=tuple(after_list),
-            steam_executable=self._current_profile.steam_executable,
-            request_timeout=self._current_profile.request_timeout,
-        )
+        self._replace_current_profile(before=tuple(before_list), after=tuple(after_list))
         self.editors["before"].setPlainText(json.dumps([asdict(s) for s in before_list], indent=2))
         self.editors["after"].setPlainText(json.dumps([asdict(s) for s in after_list], indent=2))
         self._mark_dirty()
@@ -1120,14 +1283,8 @@ class MainWindow(QMainWindow):
     def addWrapper(self, data: dict[str, Any]) -> None:
         wrapper = Wrapper(executable=data.get("executable", ""), args=tuple(data.get("args", [])))
         wrappers = self._current_profile.wrappers + (wrapper,)
-        self._current_profile = SteamProfile(
-            self._current_profile.name, self._current_profile.app_id,
-            self._current_profile.environment, wrappers=wrappers,
-            before=self._current_profile.before, after=self._current_profile.after,
-            steam_executable=self._current_profile.steam_executable,
-            request_timeout=self._current_profile.request_timeout,
-        )
-        self.editors["wrappers"].setPlainText(json.dumps([[w.executable, *w.args] for w in wrappers], indent=2))
+        self._replace_current_profile(wrappers=wrappers)
+        self.editors["wrappers"].setPlainText(json.dumps([asdict(w) for w in wrappers], indent=2))
         self._mark_dirty()
         self.currentProfileChanged.emit()
         self.setupPathsChanged.emit()
@@ -1137,14 +1294,8 @@ class MainWindow(QMainWindow):
         wrappers = list(self._current_profile.wrappers)
         if 0 <= index < len(wrappers):
             wrappers[index] = Wrapper(executable=data.get("executable", ""), args=tuple(data.get("args", [])))
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                self._current_profile.environment, wrappers=tuple(wrappers),
-                before=self._current_profile.before, after=self._current_profile.after,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
-            self.editors["wrappers"].setPlainText(json.dumps([[w.executable, *w.args] for w in wrappers], indent=2))
+            self._replace_current_profile(wrappers=tuple(wrappers))
+            self.editors["wrappers"].setPlainText(json.dumps([asdict(w) for w in wrappers], indent=2))
             self._mark_dirty()
             self.currentProfileChanged.emit()
             self.setupPathsChanged.emit()
@@ -1154,14 +1305,8 @@ class MainWindow(QMainWindow):
         wrappers = list(self._current_profile.wrappers)
         if 0 <= index < len(wrappers):
             wrappers.pop(index)
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                self._current_profile.environment, wrappers=tuple(wrappers),
-                before=self._current_profile.before, after=self._current_profile.after,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
-            self.editors["wrappers"].setPlainText(json.dumps([[w.executable, *w.args] for w in wrappers], indent=2))
+            self._replace_current_profile(wrappers=tuple(wrappers))
+            self.editors["wrappers"].setPlainText(json.dumps([asdict(w) for w in wrappers], indent=2))
             self._mark_dirty()
             self.currentProfileChanged.emit()
             self.setupPathsChanged.emit()
@@ -1172,14 +1317,8 @@ class MainWindow(QMainWindow):
         target = index + direction
         if 0 <= index < len(wrappers) and 0 <= target < len(wrappers):
             wrappers[index], wrappers[target] = wrappers[target], wrappers[index]
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                self._current_profile.environment, wrappers=tuple(wrappers),
-                before=self._current_profile.before, after=self._current_profile.after,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
-            self.editors["wrappers"].setPlainText(json.dumps([[w.executable, *w.args] for w in wrappers], indent=2))
+            self._replace_current_profile(wrappers=tuple(wrappers))
+            self.editors["wrappers"].setPlainText(json.dumps([asdict(w) for w in wrappers], indent=2))
             self._mark_dirty()
             self.currentProfileChanged.emit()
             self.setupPathsChanged.emit()
@@ -1188,16 +1327,11 @@ class MainWindow(QMainWindow):
     def addEnvVar(self, key: str, value: str) -> None:
         env = dict(self._current_profile.environment)
         env[key] = value
-        self._current_profile = SteamProfile(
-            self._current_profile.name, self._current_profile.app_id,
-            environment=env, wrappers=self._current_profile.wrappers,
-            before=self._current_profile.before, after=self._current_profile.after,
-            steam_executable=self._current_profile.steam_executable,
-            request_timeout=self._current_profile.request_timeout,
-        )
+        self._replace_current_profile(environment=env)
         self.editors["environment"].setPlainText(json.dumps(env, indent=2))
         self._mark_dirty()
         self.currentProfileChanged.emit()
+        self.tradingPaintsChanged.emit()
 
     @Slot(str, str)
     def applyEnvPreset(self, key: str, value: str) -> None:
@@ -1211,16 +1345,11 @@ class MainWindow(QMainWindow):
             new_env = {}
             for i, (k, v) in enumerate(items):
                 new_env[new_key if i == index else k] = v
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                environment=new_env, wrappers=self._current_profile.wrappers,
-                before=self._current_profile.before, after=self._current_profile.after,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
+            self._replace_current_profile(environment=new_env)
             self.editors["environment"].setPlainText(json.dumps(new_env, indent=2))
             self._mark_dirty()
             self.currentProfileChanged.emit()
+            self.tradingPaintsChanged.emit()
 
     @Slot(int, str, bool)
     def updateEnvValue(self, index: int, val: str, is_unset: bool) -> None:
@@ -1229,16 +1358,11 @@ class MainWindow(QMainWindow):
             key, _ = items[index]
             new_env = dict(self._current_profile.environment)
             new_env[key] = None if is_unset else val
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                environment=new_env, wrappers=self._current_profile.wrappers,
-                before=self._current_profile.before, after=self._current_profile.after,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
+            self._replace_current_profile(environment=new_env)
             self.editors["environment"].setPlainText(json.dumps(new_env, indent=2))
             self._mark_dirty()
             self.currentProfileChanged.emit()
+            self.tradingPaintsChanged.emit()
 
     @Slot(int)
     def removeEnvVar(self, index: int) -> None:
@@ -1247,16 +1371,11 @@ class MainWindow(QMainWindow):
             key, _ = items[index]
             new_env = dict(self._current_profile.environment)
             new_env.pop(key, None)
-            self._current_profile = SteamProfile(
-                self._current_profile.name, self._current_profile.app_id,
-                environment=new_env, wrappers=self._current_profile.wrappers,
-                before=self._current_profile.before, after=self._current_profile.after,
-                steam_executable=self._current_profile.steam_executable,
-                request_timeout=self._current_profile.request_timeout,
-            )
+            self._replace_current_profile(environment=new_env)
             self.editors["environment"].setPlainText(json.dumps(new_env, indent=2))
             self._mark_dirty()
             self.currentProfileChanged.emit()
+            self.tradingPaintsChanged.emit()
 
     @Slot(str, result=bool)
     def setProfileJson(self, json_str: str) -> bool:
@@ -1280,6 +1399,7 @@ class MainWindow(QMainWindow):
         except Exception:
             self._steam_games = []
         self.steamGamesChanged.emit()
+        self.tradingPaintsChanged.emit()
 
     @Slot("QVariantMap", result=str)
     def createProfileFromWizard(self, data: dict[str, Any]) -> str:
@@ -1324,6 +1444,19 @@ class MainWindow(QMainWindow):
         for s in data.get("after", []):
             after.append(self._dict_to_step(s))
 
+        # Trading Paints configuration
+        raw_tp = data.get("trading_paints")
+        if isinstance(raw_tp, dict):
+            cleaned_tp = dict(raw_tp)
+            for path_key in ("paint_dir", "shm_path"):
+                if path_key in cleaned_tp and isinstance(cleaned_tp[path_key], str):
+                    cleaned_tp[path_key] = cleaned_tp[path_key].strip() or None
+            tp_config = _read_trading_paints(cleaned_tp)
+        elif "trading_paints_enabled" in data:
+            tp_config = TradingPaintsConfig(enabled=bool(data.get("trading_paints_enabled")))
+        else:
+            tp_config = TradingPaintsConfig()
+
         profile = SteamProfile(
             name=name,
             app_id=app_id,
@@ -1333,6 +1466,8 @@ class MainWindow(QMainWindow):
             after=tuple(after),
             steam_executable=steam_exe,
             request_timeout=timeout,
+            inhibit_screensaver=bool(data.get("inhibit_screensaver", True)),
+            trading_paints=tp_config,
         )
 
         pid, _ = self.repo.create_profile(name)
@@ -1371,6 +1506,10 @@ class MainWindow(QMainWindow):
             self._status_text = "Wait for the AppImage operation to finish before launching."
             self.statusMessageChanged.emit(self._status_text)
             return
+        if self._iracing_updater_running:
+            self._status_text = "Wait for the iRacing updater to finish before launching."
+            self.statusMessageChanged.emit(self._status_text)
+            return
 
         try:
             profile = self.profile_from_fields()
@@ -1393,6 +1532,12 @@ class MainWindow(QMainWindow):
         self._session_steps = []
         for step in profile.before:
             self._session_steps.append({"name": step.name, "status": "pending", "detail": "Waiting..."})
+        if profile.trading_paints.enabled:
+            self._session_steps.append({
+                "name": TRADING_PAINTS_STEP_NAME,
+                "status": "pending",
+                "detail": "Waiting for launch...",
+            })
         self._session_steps.append({"name": "Steam Bridge Handoff", "status": "pending", "detail": "Awaiting bridge connection..."})
         for step in profile.after:
             self._session_steps.append({"name": step.name, "status": "pending", "detail": "Waiting for game start..."})
@@ -1445,6 +1590,25 @@ class MainWindow(QMainWindow):
     def _on_session_diagnostic_logged(self, msg: str) -> None:
         self._session_logs.append(msg)
         self.sessionLogsChanged.emit()
+
+    @Slot(str, str, int, int, int)
+    def _on_trading_paints_status_changed(
+        self,
+        state: str,
+        message: str,
+        downloaded: int,
+        skipped: int,
+        errors: int,
+    ) -> None:
+        status = TradingPaintsStatus(
+            state=state,
+            message=message,
+            downloaded_count=downloaded,
+            skipped_count=skipped,
+            error_count=errors,
+        )
+        step_status, detail = format_trading_paints_status(status)
+        self._on_session_step_updated(TRADING_PAINTS_STEP_NAME, step_status, detail)
 
     def _on_session_finished(self, outcome: str) -> None:
         self.sessionActiveChanged.emit(False)
@@ -1510,6 +1674,136 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def copyToClipboard(self, text: str) -> None:
         QGuiApplication.clipboard().setText(text)
+
+    # --- iRacing Updater Helper ---
+
+    def _append_iracing_updater_log(self, msg: str) -> None:
+        self._iracing_updater_logs.append(msg)
+        self.iracingUpdaterLogsChanged.emit()
+        self._session_logs.append(f"[iRacing Updater] {msg}")
+        self.sessionLogsChanged.emit()
+
+    @Slot(result="QVariantMap")
+    @Slot(str, str, str, result="QVariantMap")
+    def inspectIracingUpdater(
+        self,
+        updater_exe: str = "",
+        compat_data: str = "",
+        proton_path: str = "",
+    ) -> dict[str, Any]:
+        inspection = inspect_iracing_updater(
+            profile=self._current_profile,
+            updater_exe=updater_exe or None,
+            compat_data_path=compat_data or None,
+            proton_path=proton_path or None,
+            steam_games=self._steam_games,
+        )
+        return inspection.to_dict()
+
+    @Slot(str, str, str, bool, bool, result=bool)
+    def runIracingUpdater(
+        self,
+        updater_exe: str = "",
+        compat_data: str = "",
+        proton_path: str = "",
+        autoinstall: bool = True,
+        switch_service_to_manual: bool = True,
+    ) -> bool:
+        if self._iracing_updater_running:
+            self.iracingUpdaterFinished.emit(False, "iRacing updater is already running.")
+            return False
+        if self._runner.is_active:
+            self.iracingUpdaterFinished.emit(
+                False, "End the active simulator session before running the iRacing updater."
+            )
+            return False
+
+        inspection = inspect_iracing_updater(
+            profile=self._current_profile,
+            updater_exe=updater_exe or None,
+            compat_data_path=compat_data or None,
+            proton_path=proton_path or None,
+            steam_games=self._steam_games,
+        )
+        if not inspection.ready or inspection.running_iracing_pids:
+            msg = " ".join(inspection.issues) or "iRacing updater prerequisites are missing."
+            self._append_iracing_updater_log(msg)
+            self.iracingUpdaterFinished.emit(False, msg)
+            return False
+
+        self._iracing_updater_logs = []
+        self.iracingUpdaterLogsChanged.emit()
+        cancel_event = threading.Event()
+        self._iracing_updater_cancel_event = cancel_event
+        self._iracing_updater_running = True
+        self.iracingUpdaterChanged.emit()
+
+        task = _IracingUpdaterTask(
+            inspection,
+            autoinstall=bool(autoinstall),
+            switch_service_to_manual=bool(switch_service_to_manual),
+            cancel_event=cancel_event,
+        )
+        task.signals.logged.connect(self._on_iracing_updater_logged)
+        task.signals.finished.connect(self._on_iracing_updater_finished)
+        self._iracing_updater_task = task
+        QThreadPool.globalInstance().start(task)
+        return True
+
+    @Slot()
+    def cancelIracingUpdater(self) -> None:
+        if self._iracing_updater_cancel_event is not None:
+            self._iracing_updater_cancel_event.set()
+            self._append_iracing_updater_log("Cancelling iRacing updater...")
+
+    @Slot(result="QVariantMap")
+    def stopHungIracingService(self) -> dict[str, Any]:
+        stopped, errors = stop_iracing_service_processes()
+        if errors:
+            msg = f"Failed to stop iRacingService: {'; '.join(errors)}"
+        elif stopped:
+            pid_list = ", ".join(str(p) for p in stopped)
+            msg = f"Stopped iRacingService process(es): PID {pid_list}."
+        else:
+            msg = "No running iRacingService process was found."
+        self._append_iracing_updater_log(msg)
+        return {
+            "ok": not errors,
+            "stopped": stopped,
+            "errors": errors,
+            "message": msg,
+        }
+
+    @Slot()
+    def clearIracingUpdaterLogs(self) -> None:
+        self._iracing_updater_logs = []
+        self.iracingUpdaterLogsChanged.emit()
+
+    @Slot(str)
+    def _on_iracing_updater_logged(self, line: str) -> None:
+        self._append_iracing_updater_log(line)
+
+    @Slot(object, str)
+    def _on_iracing_updater_finished(self, result: IracingUpdaterResult | None, error: str) -> None:
+        self._iracing_updater_running = False
+        self._iracing_updater_task = None
+        self._iracing_updater_cancel_event = None
+        self.iracingUpdaterChanged.emit()
+
+        if error:
+            msg = f"iRacing updater failed: {error}"
+            ok = False
+        elif result is None:
+            msg = "iRacing updater did not return a result."
+            ok = False
+        else:
+            ok = result.ok
+            msg = result.message
+
+        self._append_iracing_updater_log(msg)
+        self._status_text = msg
+        self.statusMessageChanged.emit(msg)
+        self.iracingUpdaterFinished.emit(ok, msg)
 
     @Slot(str, result="QVariantList")
     def splitArguments(self, text: str) -> list[str]:
@@ -1827,6 +2121,11 @@ class MainWindow(QMainWindow):
         if self._bridge_installing:
             self._bridge_install_status = "Bridge installation is still running. Close the window when it finishes."
             self.bridgeInstallationChanged.emit()
+            event.ignore()
+            return
+        if self._iracing_updater_running:
+            self._status_text = "iRacing updater is still running. Cancel or wait for it to finish before closing."
+            self.statusMessageChanged.emit(self._status_text)
             event.ignore()
             return
         if self._runner.is_active:

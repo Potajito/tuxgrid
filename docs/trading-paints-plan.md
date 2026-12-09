@@ -134,11 +134,22 @@ All UI additions must follow the dark motorsport style guide (`SimButton`, `SimC
 
 ## 5. First-Pass Scope & Defaults
 
-- **First-pass scope:** Implement **Phases 1–3** plus **Phase 5 automated tests**; leave Phase 4 (`tuxgrid-irsdk-reload.exe`) for a focused follow-up once Phases 1–3 are live-verified.
+- **First-pass scope:** Phases 1–4 plus Phase 5 automated tests are implemented.
 - **Default configuration:**
   - `enabled`: `False` on existing profiles (opt-in via Profile Editor, Wizard, or iRacing Template)
   - `clean_up_on_exit`: `True`
   - `preserve_existing_paints`: `True`
   - `paint_dir`: `None` (auto-resolved)
   - `shm_path`: `None` (defaults to `/dev/shm/irsdk_mirror`)
-  - `reload_textures`: `"manual"` (until Phase 4 lands)
+  - `reload_textures`: `"auto"` (with `Ctrl+R` as fallback)
+
+---
+
+## 6. Implementation & Verification Status
+
+- **Phases 0–4 (Core, Session Lifecycle, Preflight, Desktop UI, and Automatic `ReloadTextures`):** Implemented and verified with automated unit, integration, and offscreen Qt/QML UI tests under Python 3.13 (`lapr-debian13`).
+- **`tuxgrid-irsdk-reload.exe` & `IRSDKTextureReloader`:** Implemented using zero-CRT C (`RegisterWindowMessageA("IRSDK_BROADCASTMSG")` + `SendNotifyMessageA(HWND_BROADCAST, msg, MAKELONG(7, mode), car_idx)`), `OkToReloadTextures` gating in `IRSDKSessionWatcher` / `TradingPaintsService`, active-`wineserver` detection and Proton `wine` resolution in `src/tuxgrid/trading_paints/reloader.py`, always-on automatic reload when Trading Paints is enabled (preserving v1 JSON compatibility with `reload_textures`), and PyInstaller/AppImage bundling. `Ctrl+R` remains available as manual fallback.
+- **Phase 5 (Verification & Documentation):**
+  - Automated edge-case coverage, reloader unit tests, and clean-room offline `.ibt` / private-`/dev/shm` replay tests (`tests/test_trading_paints_replay.py`) are implemented and passing.
+  - User-facing documentation (`README.md`, `RELEASE_NOTES.md`, and this plan) is updated.
+  - **Pending live verification:** End-to-end live run with Steam/Proton iRacing (confirming live `/dev/shm/irsdk_mirror` updates from the active bridge, real Trading Paints HTTPS downloads into `compatdata/266410/pfx/drive_c/users/steamuser/Documents/iRacing/paint/`, automatic in-sim texture reload without pressing `Ctrl+R`, and cleanup on session exit).

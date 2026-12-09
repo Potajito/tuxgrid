@@ -12,7 +12,14 @@ import shutil
 from typing import Any
 
 from .desktop_entry import parse_desktop_entry
+from .http_tls import has_system_ca_bundle
 from .steam_profile import SteamProfile, validate_steam_profile
+from .trading_paints.iracing import (
+    default_shm_path,
+    is_iracing_profile,
+    resolve_profile_paint_dir,
+)
+from .trading_paints.reloader import inspect_reload_support
 
 
 @dataclass(frozen=True)
@@ -236,5 +243,166 @@ def run_preflight(profile: SteamProfile, *, socket_path: str | None = None,
         else:
             items.append(PreflightItem("info", "Socket",
                                        f"Socket directory '{sock_parent}' will be created before launch"))
+
+    # 8. Trading Paints checks
+    if profile.trading_paints.enabled:
+        if not is_iracing_profile(profile):
+            items.append(
+                PreflightItem(
+                    "warning",
+                    "Trading Paints",
+                    f"Trading Paints is enabled on non-iRacing App ID '{profile.app_id}' without override",
+                    "Enable override_detection or use iRacing App ID 266410 to activate Trading Paints",
+                )
+            )
+        else:
+            resolved_paint_dir: Path | None = None
+            try:
+                paint_dir = resolve_profile_paint_dir(profile)
+                resolved_paint_dir = paint_dir
+            except ValueError as exc:
+                items.append(
+                    PreflightItem(
+                        "error",
+                        "Trading Paints",
+                        f"Invalid Trading Paints directory configuration: {exc}",
+                    )
+                )
+            else:
+                if paint_dir is None:
+                    items.append(
+                        PreflightItem(
+                            "error",
+                            "Trading Paints",
+                            "Could not resolve iRacing paint directory",
+                            "Configure paint_dir, set STEAM_COMPAT_DATA_PATH/WINEPREFIX, or ensure iRacing is installed in Steam",
+                        )
+                    )
+                elif not paint_dir.exists():
+                    items.append(
+                        PreflightItem(
+                            "error",
+                            "Trading Paints",
+                            f"Trading Paints directory does not exist: {paint_dir}",
+                            "Launch iRacing once or specify an existing paint directory override",
+                        )
+                    )
+                elif not paint_dir.is_dir():
+                    items.append(
+                        PreflightItem(
+                            "error",
+                            "Trading Paints",
+                            f"Trading Paints path is not a directory: {paint_dir}",
+                        )
+                    )
+                elif not os.access(paint_dir, os.W_OK | os.X_OK):
+                    items.append(
+                        PreflightItem(
+                            "error",
+                            "Trading Paints",
+                            f"Trading Paints directory is not writable: {paint_dir}",
+                        )
+                    )
+                else:
+                    items.append(
+                        PreflightItem(
+                            "info",
+                            "Trading Paints",
+                            f"Trading Paints directory is writable: {paint_dir}",
+                        )
+                    )
+
+            # Advisory IRSDK shared-memory mirror check (strictly read-only).
+            shm_path = (
+                Path(profile.trading_paints.shm_path).expanduser()
+                if profile.trading_paints.shm_path
+                else default_shm_path()
+            )
+            if shm_path.exists():
+                if not shm_path.is_file():
+                    items.append(
+                        PreflightItem(
+                            "warning",
+                            "Trading Paints",
+                            f"IRSDK mirror path is not a regular file: {shm_path}",
+                        )
+                    )
+                elif not os.access(shm_path, os.R_OK):
+                    items.append(
+                        PreflightItem(
+                            "warning",
+                            "Trading Paints",
+                            f"IRSDK mirror file is not readable: {shm_path}",
+                        )
+                    )
+                else:
+                    items.append(
+                        PreflightItem(
+                            "info",
+                            "Trading Paints",
+                            f"IRSDK mirror detected: {shm_path}",
+                            "Trading Paints will arm and wait for live iRacing ticks",
+                        )
+                    )
+            elif not shm_path.parent.exists():
+                items.append(
+                    PreflightItem(
+                        "warning",
+                        "Trading Paints",
+                        f"Parent directory of IRSDK mirror path does not exist: {shm_path}",
+                        "Verify shm_path override or ensure the IRSDK bridge directory exists",
+                    )
+                )
+            else:
+                items.append(
+                    PreflightItem(
+                        "info",
+                        "Trading Paints",
+                        f"IRSDK mirror not present yet: {shm_path}",
+                        "Advisory: mirror is typically created when iRacing or winehub starts",
+                    )
+                )
+
+            if has_system_ca_bundle():
+                items.append(
+                    PreflightItem(
+                        "info",
+                        "Trading Paints",
+                        "System TLS CA bundle available for Trading Paints HTTPS requests",
+                    )
+                )
+            else:
+                items.append(
+                    PreflightItem(
+                        "error",
+                        "Trading Paints",
+                        "No system TLS CA bundle found for Trading Paints HTTPS requests",
+                        "Install system ca-certificates or set SSL_CERT_FILE / SSL_CERT_DIR",
+                    )
+                )
+
+            reload_info = inspect_reload_support(
+                app_id=profile.app_id,
+                paint_dir=resolved_paint_dir,
+                environment=profile.environment,
+            )
+            if reload_info.ready:
+                items.append(
+                    PreflightItem(
+                        "info",
+                        "Trading Paints",
+                        "Automatic in-sim ReloadTextures ready",
+                        reload_info.reason,
+                    )
+                )
+            else:
+                items.append(
+                    PreflightItem(
+                        "warning",
+                        "Trading Paints",
+                        f"Automatic in-sim ReloadTextures unavailable: {reload_info.reason}",
+                        "Advisory: paints will still download; press Ctrl+R inside iRacing if a reload is needed",
+                    )
+                )
 
     return PreflightReport(items)

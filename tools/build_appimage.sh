@@ -41,11 +41,21 @@ fi
 [[ -x "$appimagetool" ]] || { echo "appimagetool is not executable: $appimagetool" >&2; exit 1; }
 
 mkdir -p "$work"
+reload_exe="$work/tuxgrid-irsdk-reload.exe"
+if command -v "${MINGW_CC:-x86_64-w64-mingw32-gcc}" >/dev/null; then
+    "$root/tools/build_irsdk_reload.sh" "$reload_exe"
+elif [[ -f "$root/src/tuxgrid/trading_paints/bin/tuxgrid-irsdk-reload.exe" ]]; then
+    cp "$root/src/tuxgrid/trading_paints/bin/tuxgrid-irsdk-reload.exe" "$reload_exe"
+else
+    echo "Neither ${MINGW_CC:-x86_64-w64-mingw32-gcc} nor prebuilt tuxgrid-irsdk-reload.exe was found." >&2
+    exit 1
+fi
 output="$root/dist/TuxGrid-${build_version}-x86_64.AppImage"
 printf '%s\n' "$build_version" > "$work/_build_version.txt"
 "$venv/bin/python" -m PyInstaller --noconfirm --clean --onedir --name tuxgrid \
     --distpath "$work/pyinstaller-dist" --workpath "$work/pyinstaller-work" --specpath "$work" \
     --paths "$root/src" --add-data "$root/src/tuxgrid/qml:tuxgrid/qml" \
+    --add-data "$reload_exe:tuxgrid/trading_paints/bin" \
     --add-data "$work/_build_version.txt:tuxgrid" \
     --runtime-hook "$root/packaging/appimage/restore_library_path.py" \
     "$root/packaging/appimage/launcher.py"
@@ -54,6 +64,7 @@ printf '%s\n' "$build_version" > "$work/_build_version.txt"
 # into the user's private data directory when they choose Install Bridge.
 "$venv/bin/python" -m PyInstaller --noconfirm --clean --onefile --name tuxgrid-bridge \
     --distpath "$work/bridge-dist" --workpath "$work/bridge-work" --specpath "$work/bridge-spec" \
+    --add-data "$reload_exe:tuxgrid/trading_paints/bin" \
     --paths "$root/src" "$root/packaging/appimage/bridge_launcher.py"
 
 appdir="$work/TuxGrid.AppDir"

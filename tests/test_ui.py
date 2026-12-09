@@ -11,7 +11,7 @@ import pytest
 
 from tuxgrid.profile import Command, Readiness, Step, Wrapper
 from tuxgrid.profile_repo import SteamProfileRepository
-from tuxgrid.steam_profile import SteamProfile, SteamProfileStore
+from tuxgrid.steam_profile import SteamProfile, SteamProfileStore, TradingPaintsConfig
 from tuxgrid.ui import MainWindow
 
 
@@ -901,4 +901,459 @@ def test_companion_dialog_and_wizard_adopt_selected_appimages(tmp_path, qt_app, 
         "SimHub.AppImage", "SimHub.AppImage.tuxgrid.json",
         "irFFB.AppImage", "irFFB.AppImage.tuxgrid.json",
     ]
+    window.close()
+
+
+def test_ui_trading_paints_reactive_visibility(tmp_path, qt_app):
+    repo = SteamProfileRepository(
+        profiles_dir=tmp_path / "profiles",
+        legacy_file=tmp_path / "steam-profile.json",
+    )
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    window.resize(850, 680)
+    root = window.widget.rootObject()
+    main_stack = root.findChild(QObject, "mainStack")
+    editor_tabs = root.findChild(QObject, "editorTabs")
+    assert main_stack is not None
+    assert editor_tabs is not None
+    main_stack.setProperty("currentIndex", 1)
+    editor_tabs.setProperty("currentIndex", 0)
+    qt_app.processEvents()
+    assert not window.widget.errors()
+
+    tp_card = root.findChild(QObject, "tradingPaintsCard")
+    tp_override_section = root.findChild(QObject, "tradingPaintsOverrideSection")
+    assert tp_card is not None
+    assert tp_override_section is not None
+
+    # Default profile starts with iRacing App ID 266410
+    assert window.currentProfileAppId == "266410"
+    assert window.isCurrentProfileIracing is True
+    assert window.tradingPaintsVisible is True
+    assert tp_card.property("visible") is True
+    assert tp_override_section.property("visible") is False
+    assert tp_card.property("width") <= 850
+
+    # Switching away from 266410 immediately hides iRacing Trading Paints controls
+    window.updateGeneral("Assetto Corsa", "244210", "steam", 30.0)
+    qt_app.processEvents()
+    assert window.isCurrentProfileIracing is False
+    assert window.tradingPaintsVisible is False
+    assert tp_card.property("visible") is False
+    assert tp_override_section.property("visible") is True
+
+    # Explicit opt-in override reveals Trading Paints for non-Steam iRacing profiles
+    window.setTradingPaintsOverrideDetection(True)
+    qt_app.processEvents()
+    assert window.tradingPaintsOverrideDetection is True
+    assert window.tradingPaintsVisible is True
+    assert tp_card.property("visible") is True
+    assert tp_override_section.property("visible") is True
+
+    # Switching back to 266410 restores auto-detected state
+    window.updateGeneral("iRacing", "266410", "steam", 30.0)
+    qt_app.processEvents()
+    assert window.isCurrentProfileIracing is True
+    assert window.tradingPaintsVisible is True
+    assert tp_card.property("visible") is True
+    assert tp_override_section.property("visible") is False
+    assert not window.widget.errors()
+
+    window._dirty = False
+    window.close()
+
+
+def test_ui_trading_paints_round_trip_and_preservation(tmp_path, qt_app, monkeypatch):
+    repo = SteamProfileRepository(
+        profiles_dir=tmp_path / "profiles",
+        legacy_file=tmp_path / "steam-profile.json",
+    )
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    window.load_profile(SteamProfile("iRacing", "266410"))
+
+    # Auto-detected paint directory preview resolves from STEAM_COMPAT_DATA_PATH
+    compat_dir = tmp_path / "compatdata" / "266410"
+    window.addEnvVar("STEAM_COMPAT_DATA_PATH", str(compat_dir))
+    expected_auto = str(
+        compat_dir / "pfx" / "drive_c" / "users" / "steamuser" / "Documents" / "iRacing" / "paint"
+    )
+    assert window.tradingPaintsResolvedPaintDir == expected_auto
+    assert window.previewTradingPaintsDir() == expected_auto
+
+    window._dirty = False
+    window.setTradingPaintsEnabled(True)
+    assert window.isDirty is True
+    assert window.tradingPaintsEnabled is True
+
+    window.setTradingPaintsCleanUpOnExit(False)
+    window.setTradingPaintsPreserveExisting(False)
+    assert window.tradingPaintsCleanUpOnExit is False
+    assert window.tradingPaintsPreserveExisting is False
+
+    root = window.widget.rootObject()
+    assert root.findChild(QObject, "tradingPaintsAutoReloadCheck") is None
+
+    custom_paint = tmp_path / "custom paints"
+    monkeypatch.setattr(window, "browseDirectory", lambda title: str(custom_paint))
+    assert window.browseTradingPaintsDir() == str(custom_paint)
+    assert window.tradingPaintsPaintDir == str(custom_paint)
+    assert window.tradingPaintsResolvedPaintDir == str(custom_paint)
+
+    custom_shm = tmp_path / "irsdk_mirror"
+    window.setTradingPaintsShmPath(str(custom_shm))
+    assert window.tradingPaintsShmPath == str(custom_shm)
+
+    # Companion, wrapper, and env edits preserve Trading Paints config
+    window.addCompanion("before", {
+        "name": "CrewChief",
+        "command_executable": "/usr/bin/crewchief",
+        "command_args": [],
+    })
+    window.addWrapper({"executable": "/usr/bin/gamemoderun", "args": []})
+    window.addEnvVar("RADV_PERFMODE", "high")
+
+    built = window.profile_from_fields()
+    expected_tp = TradingPaintsConfig(
+        enabled=True,
+        clean_up_on_exit=False,
+        preserve_existing_paints=False,
+        paint_dir=str(custom_paint),
+        shm_path=str(custom_shm),
+        reload_textures="auto",
+        override_detection=False,
+    )
+    assert built.trading_paints == expected_tp
+
+    assert window.save_profile() is True
+    assert window.isDirty is False
+    loaded = repo.load_profile(window.currentProfileId)
+    assert loaded.trading_paints == expected_tp
+
+    # Duplicating preserves Trading Paints config
+    window.duplicateCurrentProfile("iRacing Copy")
+    assert window.tradingPaintsEnabled is True
+    assert window.tradingPaintsCleanUpOnExit is False
+    assert window.tradingPaintsPreserveExisting is False
+    assert window.tradingPaintsPaintDir == str(custom_paint)
+    assert window.tradingPaintsShmPath == str(custom_shm)
+
+    # Clearing path overrides returns to None / auto-detected preview
+    window.setTradingPaintsPaintDir("   ")
+    window.setTradingPaintsShmPath("")
+    assert window.tradingPaintsPaintDir == ""
+    assert window.tradingPaintsShmPath == ""
+    assert window.tradingPaintsResolvedPaintDir == expected_auto
+    cleared = window.profile_from_fields()
+    assert cleared.trading_paints.paint_dir is None
+    assert cleared.trading_paints.shm_path is None
+
+    window._dirty = False
+    window.close()
+
+
+def test_ui_trading_paints_wizard_and_template(tmp_path, qt_app):
+    repo = SteamProfileRepository(
+        profiles_dir=tmp_path / "profiles",
+        legacy_file=tmp_path / "steam-profile.json",
+    )
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    assert not window.widget.errors()
+
+    root = window.widget.rootObject()
+    wizard = root.findChild(QObject, "configWizardDialog")
+    assert wizard is not None
+    wizard.openWizard()
+    qt_app.processEvents()
+
+    wiz_tp_box = wizard.findChild(QObject, "wizardTradingPaintsBox")
+    wiz_tp_check = wizard.findChild(QObject, "wizardTradingPaintsCheck")
+    assert wiz_tp_box is not None
+    assert wiz_tp_check is not None
+
+    # Hidden until iRacing (266410) is selected
+    assert wiz_tp_box.property("visible") is False
+    wizard.setProperty("selectedAppId", "266410")
+    qt_app.processEvents()
+    assert wiz_tp_box.property("visible") is True
+    assert wizard.property("enableTradingPaints") is False
+
+    # Hidden again when switching to non-iRacing App ID
+    wizard.setProperty("selectedAppId", "805550")
+    qt_app.processEvents()
+    assert wiz_tp_box.property("visible") is False
+    wizard.close()
+    qt_app.processEvents()
+
+    # Wizard creation persists Trading Paints settings
+    pid = window.createProfileFromWizard({
+        "name": "Wizard iRacing TP",
+        "app_id": "266410",
+        "trading_paints": {
+            "enabled": True,
+            "clean_up_on_exit": True,
+            "preserve_existing_paints": True,
+            "paint_dir": "",
+            "shm_path": None,
+            "reload_textures": "manual",
+            "override_detection": False,
+        },
+    })
+    saved = repo.load_profile(pid)
+    assert saved.trading_paints.enabled is True
+    assert saved.trading_paints.paint_dir is None
+    assert window.tradingPaintsEnabled is True
+
+    # TemplateDialog exposes Trading Paints toggle (off by default) and preserves 3/4-arg calls
+    tpl_dlg = root.findChild(QObject, "templateDialog")
+    assert tpl_dlg is not None
+    tpl_dlg.openTemplate()
+    qt_app.processEvents()
+    assert tpl_dlg.property("enableTradingPaints") is False
+    tpl_dlg.close()
+    qt_app.processEvents()
+
+    hosts = str(tmp_path / "hosts")
+    wrapper = str(tmp_path / "irffb-proton")
+    window.applyIracingTemplate(hosts, wrapper, "iRacing Base")
+    assert window.tradingPaintsEnabled is False
+    window.applyIracingTemplate(hosts, wrapper, "iRacing With TP", True)
+    assert window.currentProfileName == "iRacing With TP"
+    assert window.tradingPaintsEnabled is True
+    assert window.profile_from_fields().trading_paints.enabled is True
+
+    window._dirty = False
+    window.close()
+
+
+def test_ui_trading_paints_session_pipeline(tmp_path, qt_app, monkeypatch):
+    from tuxgrid.preflight import PreflightItem, PreflightReport
+    import tuxgrid.ui as ui_mod
+
+    repo = SteamProfileRepository(
+        profiles_dir=tmp_path / "profiles",
+        legacy_file=tmp_path / "steam-profile.json",
+    )
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    window.resize(850, 680)
+    window.load_profile(
+        SteamProfile(
+            name="iRacing TP",
+            app_id="266410",
+            trading_paints=TradingPaintsConfig(enabled=True),
+        )
+    )
+    qt_app.processEvents()
+
+    launched = []
+    monkeypatch.setattr(
+        ui_mod,
+        "run_preflight",
+        lambda profile, **kwargs: PreflightReport([PreflightItem("info", "Profile", "OK")]),
+    )
+    monkeypatch.setattr(
+        window._runner,
+        "launch",
+        lambda profile, **kwargs: launched.append(profile),
+    )
+
+    window.launchSession()
+    qt_app.processEvents()
+    assert len(launched) == 1
+
+    steps = window.sessionSteps
+    names = [s["name"] for s in steps]
+    assert names == ["Trading Paints", "Steam Bridge Handoff"]
+    assert steps[0]["status"] == "pending"
+
+    # Live status transitions from SessionRunner
+    window._runner.tradingPaintsStatusChanged.emit("waiting_for_irsdk", "WAITING FOR IRSDK", 0, 0, 0)
+    qt_app.processEvents()
+    tp_step = next(s for s in window.sessionSteps if s["name"] == "Trading Paints")
+    assert tp_step["status"] == "running"
+    assert tp_step["detail"] == "WAITING FOR IRSDK"
+
+    window._runner.tradingPaintsStatusChanged.emit("synced", "SYNCED 4 PAINTS", 4, 1, 0)
+    qt_app.processEvents()
+    tp_step = next(s for s in window.sessionSteps if s["name"] == "Trading Paints")
+    assert tp_step["status"] == "ready"
+    assert tp_step["detail"] == "SYNCED 4 PAINTS (1 preserved)"
+
+    window._runner.tradingPaintsStatusChanged.emit("cleaned_up", "CLEANED UP 4 PAINTS", 0, 0, 0)
+    qt_app.processEvents()
+    tp_step = next(s for s in window.sessionSteps if s["name"] == "Trading Paints")
+    assert tp_step["status"] == "success"
+    assert tp_step["detail"] == "CLEANED UP 4 PAINTS"
+
+    # Skipped and failed states render cleanly in pipeline + diagnostics
+    window._runner.stepUpdated.emit("Trading Paints", "skipped", "Skipped (non-iRacing App ID)")
+    qt_app.processEvents()
+    tp_step = next(s for s in window.sessionSteps if s["name"] == "Trading Paints")
+    assert tp_step["status"] == "skipped"
+
+    window._runner.stepUpdated.emit("Trading Paints", "failed", "Could not resolve paint directory")
+    qt_app.processEvents()
+    tp_step = next(s for s in window.sessionSteps if s["name"] == "Trading Paints")
+    assert tp_step["status"] == "failed"
+
+    window._runner.diagnosticLogged.emit("[12:00:00] Trading Paints: SYNCED 4 PAINTS")
+    qt_app.processEvents()
+    assert any("SYNCED 4 PAINTS" in line for line in window.sessionLogs)
+
+    root = window.widget.rootObject()
+    pipeline_card = root.findChild(QObject, "stepPipelineCard")
+    assert pipeline_card is not None
+    assert pipeline_card.property("visible") is True
+    assert not window.widget.errors()
+
+    window._dirty = False
+    window.close()
+
+
+def test_ui_iracing_updater_dialog_and_slots(tmp_path, qt_app, monkeypatch):
+    from tuxgrid.iracing_updater import IracingUpdaterInspection, IracingUpdaterResult
+    import tuxgrid.ui as ui_mod
+
+    repo = SteamProfileRepository(
+        profiles_dir=tmp_path / "profiles",
+        legacy_file=tmp_path / "steam-profile.json",
+    )
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    window.resize(850, 680)
+    qt_app.processEvents()
+
+    fake_updater = tmp_path / "iRacingUpdater.exe"
+    fake_updater.write_text("MZ", encoding="utf-8")
+    fake_compat = tmp_path / "compatdata" / "266410"
+    fake_compat.mkdir(parents=True)
+    fake_proton = tmp_path / "proton"
+    fake_proton.write_text("#!/bin/sh\n", encoding="utf-8")
+    fake_proton.chmod(0o755)
+
+    fake_inspection = IracingUpdaterInspection(
+        app_id="266410",
+        install_dir=tmp_path,
+        library_path=tmp_path,
+        updater_exe=fake_updater,
+        compat_data_path=fake_compat,
+        proton_path=fake_proton,
+        service_start_type=2,
+        pending_packages=("system_2026.12.08.01.pkg",),
+        last_log_summary="Failed to stop iRacingService (dwCurrentState <3> / error 1073).",
+        ready=True,
+    )
+
+    monkeypatch.setattr(ui_mod, "inspect_iracing_updater", lambda **kwargs: fake_inspection)
+    monkeypatch.setattr(ui_mod, "stop_iracing_service_processes", lambda **kwargs: ([1234], []))
+
+    def fake_run(inspection, *, on_log=None, **kwargs):
+        if on_log:
+            on_log("Simulated updater line")
+        return IracingUpdaterResult(
+            ok=True,
+            exit_code=0,
+            cancelled=False,
+            command=("proton", "waitforexitandrun", str(fake_updater), "-autoinstall"),
+            previous_service_start=2,
+            final_service_start=2,
+            restored_service_start=True,
+            log_summary="UpdateState: Switched to State_Done",
+            log_path=None,
+            message="UpdateState: Switched to State_Done",
+        )
+
+    monkeypatch.setattr(ui_mod, "run_iracing_updater", fake_run)
+
+    root = window.widget.rootObject()
+    session_btn = root.findChild(QObject, "iracingUpdaterButton")
+    setup_btn = root.findChild(QObject, "setupIracingUpdaterButton")
+    dialog = root.findChild(QObject, "iracingUpdaterDialog")
+    assert session_btn is not None
+    assert setup_btn is not None
+    assert dialog is not None
+
+    # Hidden on non-iRacing profile, visible on iRacing (266410)
+    window.load_profile(SteamProfile(name="Other Sim", app_id="805550"))
+    qt_app.processEvents()
+    assert session_btn.property("visible") is False
+
+    window.load_profile(SteamProfile(name="iRacing", app_id="266410"))
+    qt_app.processEvents()
+    assert session_btn.property("visible") is True
+
+    # Open dialog and verify inspected fields + zero QML errors
+    dialog.openHelper()
+    qt_app.processEvents()
+    assert not window.widget.errors()
+    assert dialog.property("inspectionReady") is True
+    assert dialog.property("serviceStartType") == 2
+
+    # Stop Hung Service slot logs and returns ok
+    stop_res = window.stopHungIracingService()
+    assert stop_res["ok"] is True
+    assert stop_res["stopped"] == [1234]
+    assert any("PID 1234" in line for line in window.iracingUpdaterLogs)
+
+    # Run updater via controller slot and wait for QThreadPool completion
+    finished_events = []
+    window.iracingUpdaterFinished.connect(lambda ok, msg: finished_events.append((ok, msg)))
+    started = window.runIracingUpdater("", "", "", True, True)
+    assert started is True
+    for _ in range(50):
+        qt_app.processEvents()
+        if finished_events:
+            break
+        import time
+        time.sleep(0.02)
+
+    assert finished_events == [(True, "UpdateState: Switched to State_Done")]
+    assert window.iracingUpdaterRunning is False
+    assert any("Simulated updater line" in line for line in window.iracingUpdaterLogs)
+    assert any("[iRacing Updater] Simulated updater line" in line for line in window.sessionLogs)
+
+    dialog.close()
+    qt_app.processEvents()
+    window._dirty = False
+    window.close()
+
+
+def test_ui_inhibit_screensaver_property_and_save(tmp_path, qt_app):
+    from PySide6.QtCore import QObject
+
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    qt_app.processEvents()
+
+    root = window.widget.rootObject()
+    assert root is not None
+    profile_check = root.findChild(QObject, "inhibitScreensaverCheck")
+    session_check = root.findChild(QObject, "sessionInhibitScreensaverCheck")
+    assert profile_check is not None
+    assert session_check is not None
+
+    # Defaults to True
+    assert window.currentProfileInhibitScreensaver is True
+    assert profile_check.property("checked") is True
+    assert session_check.property("checked") is True
+
+    # Toggle to False and save
+    window.updateInhibitScreensaver(False)
+    qt_app.processEvents()
+    assert window.currentProfileInhibitScreensaver is False
+    assert profile_check.property("checked") is False
+    assert session_check.property("checked") is False
+    assert window.isDirty is True
+
+    window.save_profile()
+    assert window.isDirty is False
+    loaded = repo.load_profile(window.currentProfileId)
+    assert loaded.inhibit_screensaver is False
+
+    # Reload via UI and toggle back to True
+    window.load_profile(loaded)
+    qt_app.processEvents()
+    assert window.currentProfileInhibitScreensaver is False
+    window.updateInhibitScreensaver(True)
+    window.save_profile()
+    assert repo.load_profile(window.currentProfileId).inhibit_screensaver is True
+
     window.close()
